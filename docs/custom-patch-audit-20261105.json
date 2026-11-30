@@ -376,7 +376,7 @@
     },
     {
       "file": "patches/lineage-4.9/hybridmount-4.9.patch",
-      "sha256": "ab71e4255b7bc5f4e6c1df2e89452aec194c36d70aa52d3b62ce7958cd55c97f",
+      "sha256": "db0de74cd25a297afdb5569b412797b224b26b391ae1b6acb47c9f2780fd0dfd",
       "group": "Hybrid Mount",
       "review": "Shared user-page parser, RCU/SRCU reader ownership, inode eviction, rule replacement, virtual directory topology, keyring privilege boundary.",
       "result": "fixed",
@@ -393,7 +393,7 @@
         "fs/hybridmount/hybridmount.c",
         "fs/hybridmount/hybridmount.h"
       ],
-      "followup_review": "2026-11-22: Reviewed recursive backing rejection, path reference balance and RCU retirement of the published xattr table."
+      "followup_review": "2026-11-30: Refreshed the provenance reference. The driver, protocol header and kernel fixtures match the previously reviewed source."
     },
     {
       "file": "patches/lineage-4.9/kernel-4.9-adaptation.patch",
@@ -674,7 +674,7 @@
     },
     {
       "file": "patches/lineage-4.9/susfs-4.9.patch",
-      "sha256": "5c2165e7343681ec4bcc7a27711f7bc815fb3449ea7f8740f9c7da835581d00e",
+      "sha256": "83863181d9134b836ac1bb9c84bb08f0b889fbb0833f8f8bd4a2fdd95c0c9ccb",
       "group": "SUSFS",
       "review": "Inode hash collisions, string boundaries, first allocation, reverse-rule replacement, readlink ABI and priority-filter publication/fault cleanup.",
       "result": "fixed",
@@ -682,6 +682,7 @@
       "touched_files": [
         "block/ioprio.c",
         "fs/Makefile",
+        "fs/compat.c",
         "fs/namei.c",
         "fs/namespace.c",
         "fs/notify/fdinfo.c",
@@ -702,7 +703,7 @@
         "mm/memory.c",
         "security/selinux/avc.c"
       ],
-      "followup_review": "2026-11-28: Reviewed sdcardfs lower inode lifetime, bit allocation, owner access and the existing UID bitmap retirement guards."
+      "followup_review": "2026-11-30: Reviewed directory callbacks, inode references, IDA locking, legacy fdinfo and smaps layouts, audit cleanup and isolated UID policy."
     },
     {
       "file": "patches/tests/freezer-selftest-fortify.patch",
@@ -756,7 +757,7 @@
     "drivers/hid/hid-core.c": "547cab3499d08e7cc195f01c4f8ef48b1c80ec6686acc0d2e5ad1617354f8d08",
     "drivers/rekernel/rekernel.c": "a938df7f5e95c3402ccbe40a971d0606306c5daee08a6ce80fee98a2c3e4109a",
     "fs/hybridmount/hybridmount.c": "1a24ca8082c1ece25c50f0aca44ef84c8038d5e87b3a1080044d794e3950ebae",
-    "fs/susfs.c": "61409e26d2272f58808144d98394011290bc8893072677a431913e896f40a695",
+    "fs/susfs.c": "45ce5c05a0db909e66236833a8b84e0281c78972762edd321d587fb4784b20cc",
     "net/bluetooth/rfcomm/sock.c": "147b146d8125c88853101de01344d7f1699758fafb6e1e89fa00223fb2f22abe",
     "net/bluetooth/sco.c": "302f842d00336f871420578524c32bfdbcae6a8b11aabfc2ebed1ce6be4186cf",
     "net/core/skbuff.c": "f7a07639124a6aacd689b8d00909f10732c95d8cee90b9ec3fdaf38969057368",
@@ -765,5 +766,5 @@
     "net/nfc/llcp_core.c": "0195108ac864fd583f539cdb80d68b15ec6939808675edd51b8bc64eba7cc7d9",
     "net/nfc/llcp_sock.c": "c4002101bd2332fabd3287f4f7ea426f05eeb777c9fc7a03670f16aee47983ab"
   },
-  "upstream_refresh_date": "2026-11-28"
+  "upstream_refresh_date": "2026-11-30"
 }

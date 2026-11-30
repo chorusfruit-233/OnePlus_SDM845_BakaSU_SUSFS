@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/gregkh/linux.git",
-  "commit": "3a323bc22b881a5bdc1646080f93f5ecb22850bf",
-  "version": "5.10.274",
+  "commit": "99112ea818e35b606397c84fbc05e6fadb6ea162",
+  "version": "5.10.275",
   "files": [
     "tools/testing/selftests/cgroup/test_freezer.c",
     "tools/testing/selftests/cgroup/cgroup_util.c",

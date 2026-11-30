@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Exercise the 4.9 SUSFS UID filters and marked storage views.
+"""Exercise the 4.9 SUSFS UID filters, marked storage views and directory actors.
 
 Credentials, VFS and RCU are mocked; this does not test Android SELinux or the
-syscall ABI. The test exercises validation, publication, rollback and refresh.
+syscall ABI. The tests cover validation, publication, rollback, refresh and actor errors.
 """
 import argparse
 import os
@@ -282,6 +282,72 @@ static void test_sdcardfs_storage_views(void)
 """
 
 
+DIR_ACTOR_FIXTURE = r"""
+#include <stddef.h>
+typedef uint32_t compat_ulong_t;
+typedef int32_t compat_long_t;
+struct dir_context { loff_t pos; };
+#define ALIGN(size, align) (((size) + (align) - 1) & ~((align) - 1))
+#define container_of(ptr, type, member) ((type *)((char *)(ptr) - offsetof(type, member)))
+#define __put_user(value, ptr) (*(ptr) = (value), 0)
+#define signal_pending(task) (false)
+#define verify_dirent_name(name, len) (0)
+static struct inode *dirent_inode;
+static unsigned int dirent_refs;
+
+static struct inode *ilookup(struct super_block *sb, unsigned long ino)
+{
+    if (ino != 7)
+        return NULL;
+    assert(sb == dirent_inode->i_sb);
+    dirent_refs++;
+    return dirent_inode;
+}
+
+static void iput(struct inode *inode)
+{
+    assert(inode == dirent_inode && dirent_refs == 1);
+    dirent_refs--;
+}
+"""
+
+
+DIR_ACTOR_TEST = r"""
+static void test_dir_actors(void)
+{
+    struct super_block sb = {0};
+    struct inode inode = {.i_sb = &sb, .i_mapping = &sb, .i_state = 1UL << AS_FLAGS_SUS_PATH};
+    struct getdents_callback native = {.sb = &sb};
+    struct compat_getdents_callback compat = {.sb = &sb};
+
+    caller_uid = 10002;
+    dirent_inode = &inode;
+    assert(filldir(&native.ctx, "marked", 6, 1, 7, 0) == 0);
+    assert(compat_filldir(&compat.ctx, "marked", 6, 1, 7, 0) == 0);
+    assert(!native.error && !compat.error && !native.previous && !compat.previous);
+    assert(!native.count && !compat.count && !dirent_refs);
+
+    assert(filldir(&native.ctx, "visible", 7, 2, 8, 0) == -EINVAL);
+    assert(compat_filldir(&compat.ctx, "visible", 7, 2, 8, 0) == -EINVAL);
+    assert(native.error == -EINVAL && compat.error == -EINVAL && !dirent_refs);
+    dirent_inode = NULL;
+    puts("PASS: native and compat getdents skip marked entries without consuming a short buffer");
+}
+"""
+
+
+def dir_actor_tests(kernel, source, extract):
+    fixtures = [DIR_ACTOR_FIXTURE, extract(source, "susfs_is_dirent_sus_path")]
+    for file, name, dirent in (("readdir.c", "filldir", "linux_dirent"),
+                               ("compat.c", "compat_filldir", "compat_linux_dirent")):
+        entries = (kernel / "fs" / file).read_text()
+        actor = extract(entries, name)
+        fixtures.append(entries[entries.index(f"struct {dirent} {{"):entries.index(actor)])
+        fixtures.append(actor)
+    fixtures.append(DIR_ACTOR_TEST)
+    return "\n".join(fixtures)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, required=True)
@@ -306,7 +372,7 @@ def main():
             suffix = suffix.replace("susfs_is_sus_path_uid_filtered(uid)",
                                     "susfs_is_uid_allowed_for_sus_path(uid % 100000)")
             suffix = suffix.replace("assert(!filtered(10001));", """assert(!filtered(10001));
-    assert(filtered(90000) && filtered(99000) && filtered(199999));
+    assert(!filtered(90000) && !filtered(99000) && !filtered(199999));
     assert(!filtered(89999) && !filtered(100000));""")
             prefix += """
 static void susfs_add_sus_path(void **p) { assert(0); }
@@ -349,13 +415,15 @@ static bool uid_eq(struct mock_uid a, struct mock_uid b) { return a.val == b.val
             body += source[sdcardfs:source.index("void susfs_add_sus_path(", sdcardfs)]
             body += extract(source.replace("__attribute__((hot)) ", ""), "susfs_is_inode_sus_path")
             body += SDCARDFS_TEST
+            body += dir_actor_tests(args.source, source, extract)
             suffix = suffix.replace('int main(void) {', '''int main(void) {
+    test_dir_actors();
     struct super_block sb={0};
     struct inode inode={.i_mapping=&sb,.i_sb=&sb,.i_state=1UL<<AS_FLAGS_SUS_PATH};
     caller_uid=1000;assert(!susfs_is_inode_sus_path(&inode));
     caller_uid=10001;assert(susfs_is_inode_sus_path(&inode));
     caller_uid=110001;assert(susfs_is_inode_sus_path(&inode));
-    caller_uid=99000;assert(!susfs_is_inode_sus_path(&inode));
+    caller_uid=99000;assert(susfs_is_inode_sus_path(&inode));
     caller_uid=10001;inode.i_state=0;assert(!susfs_is_inode_sus_path(&inode));
     inode.i_state=1UL<<AS_FLAGS_SUS_PATH;
 ''')
