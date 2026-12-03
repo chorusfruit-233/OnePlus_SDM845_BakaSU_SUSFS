@@ -31,6 +31,9 @@ int main(void)
     regs.regs[7] = 11;
     regs.regs[8] = 221;
     assert(PT_REGS_PARM1(&regs) == regs.regs[0]);
+    assert(PT_REGS_SYSCALL_PARM1_PTR(&regs) == &regs.regs[0]);
+    PT_REGS_SET_SYSCALL_PARM1(&regs, 0xfeedface12345678UL);
+    assert(PT_REGS_SYSCALL_PARM1(&regs) == 0xfeedface12345678UL);
     assert((uintptr_t)PT_REGS_USER_PTR(&regs, 2) == regs.regs[1]);
     assert(PT_REGS_ORIG_SYSCALL(&regs) == 221);
     assert(ksu_get_syscall_no(reboot) == 142);
@@ -43,6 +46,9 @@ int main(void)
     _Static_assert(__NR_compat32_execveat == 387, "AArch32 execveat ABI");
     compat_task = 1;
     assert(PT_REGS_PARM1(&regs) == 0x12345678UL);
+    assert(PT_REGS_SYSCALL_PARM1_PTR(&regs) == &regs.regs[0]);
+    PT_REGS_SET_SYSCALL_PARM1(&regs, 0xffffffff12345678UL);
+    assert(regs.regs[0] == 0xffffffff12345678UL);
     assert((uintptr_t)PT_REGS_USER_PTR(&regs, 2) == 0x87654321UL);
     assert((uintptr_t)PT_REGS_SYSCALL_PARM1_USER_PTR(&regs) == 0x12345678UL);
     assert(PT_REGS_ORIG_SYSCALL(&regs) == 11);

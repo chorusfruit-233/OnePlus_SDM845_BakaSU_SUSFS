@@ -28,11 +28,14 @@ PREFIX = r"""
 #include <string.h>
 #include <sys/types.h>
 typedef uint64_t u64;
+typedef unsigned int gfp_t;
 #define __user
 #define CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER 1
 #define __rcu
 #define GFP_KERNEL 1
 #define __GFP_NOWARN 2
+#define __GFP_NORETRY 4
+#define PAGE_SIZE 4096
 #define LOOKUP_FOLLOW 1
 #define STATX_BASIC_STATS 0x7ff
 #define SUSFS_UID_FILTER_MIN_UID 10000

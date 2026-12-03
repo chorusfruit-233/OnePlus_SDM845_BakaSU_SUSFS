@@ -1,72 +1,7 @@
 # BakaSU Linux 4.9 adaptation.
-# Base: 2734e0bc155759955880f5fb99be640fc5b92156.
-# Legacy module hooks, preinit ownership/failure handling and an unambiguous blacklist symbol.
+# Base: 7752a11d391a24887045e7a6cc3679bc5fa038f7.
+# Legacy module hooks and preinit ownership, failure handling and UAPI header checks.
 
-diff --git a/kernel/feature/module_blacklist.c b/kernel/feature/module_blacklist.c
-index 18df7a00..b77ff1c0 100644
---- a/kernel/feature/module_blacklist.c
-+++ b/kernel/feature/module_blacklist.c
-@@ -12,7 +12,7 @@
- #if defined(KSU_COMPAT_HAS_INSMOD_HOOK) || defined(CONFIG_KSU_TRACEPOINT_HOOK)
- static char *blacklist = NULL;
- static char *orig_blacklist = NULL;
--static char **module_blacklist = NULL;
-+static char **ksu_module_blacklist_slot = NULL;
- 
- // workaround https://cs.android.com/android/platform/superproject/+/android-latest-release:system/core/libmodprobe/utils.cpp;l=73
- // userspace will throw error when ret != 0
-@@ -71,13 +71,13 @@ void __init ksu_module_blacklist_init(const char *modules)
-     if (!modules[0] && !extra[0])
-         return;
- 
--    module_blacklist = (char **)find_kernel_symbol_exact("module_blacklist");
--    if (!module_blacklist) {
-+    ksu_module_blacklist_slot = (char **)find_kernel_symbol_exact("module_blacklist");
-+    if (!ksu_module_blacklist_slot) {
-         pr_warn("module_blacklist: kernel symbol not found, skipping blocked modules\n");
-         return;
-     }
- 
--    existing = *module_blacklist;
-+    existing = *ksu_module_blacklist_slot;
-     existing_len = existing ? strlen(existing) : 0;
-     blacklist =
-         kasprintf(GFP_KERNEL, "%s%s%s%s", existing_len ? existing : "", existing_len ? "," : "", modules, extra);
-@@ -86,7 +86,7 @@ void __init ksu_module_blacklist_init(const char *modules)
-         return;
-     }
- 
--    *module_blacklist = blacklist;
-+    *ksu_module_blacklist_slot = blacklist;
-     orig_blacklist = (char *)existing;
-     pr_info("module_blacklist: blocked modules: %s\n", blacklist);
- 
-@@ -101,7 +101,7 @@ void __exit ksu_module_blacklist_exit()
- {
-     const char *existing;
- 
--    if (module_blacklist == NULL) {
-+    if (ksu_module_blacklist_slot == NULL) {
-         // that's mean no modules got block
-         return;
-     }
-@@ -118,14 +118,14 @@ void __exit ksu_module_blacklist_exit()
-         return;
-     }
- 
--    existing = *module_blacklist;
-+    existing = *ksu_module_blacklist_slot;
- 
-     if (existing != blacklist) {
-         pr_warn("module_blacklist: looks module_blacklist changed by other, skip kfree and revert changes!\n");
-         return;
-     }
- 
--    *module_blacklist = orig_blacklist;
-+    *ksu_module_blacklist_slot = orig_blacklist;
-     kfree(blacklist); // kasprintf alloc
- 
-     pr_info("module_blacklist: blacklist reverted and memory freed!\n");
 diff --git a/kernel/preinit/preinit.c b/kernel/preinit/preinit.c
 index dd3ba606..eca78791 100644
 --- a/kernel/preinit/preinit.c
@@ -169,10 +104,10 @@ index 1ba59075..a583d4ef 100644
  static inline int ksu_preinit_handle_post_execveat(int *fd, struct filename **filename_ptr, void *argv_user,
                                                     void *envp_user, int *flags, int *retval, int *preinit_fd)
 diff --git a/kernel/tools/code_generation/preinit_runner/preinit_runner.mk b/kernel/tools/code_generation/preinit_runner/preinit_runner.mk
-index 4c6546b3..043e3233 100644
+index 42b032e..c1e78b4 100644
 --- a/kernel/tools/code_generation/preinit_runner/preinit_runner.mk
 +++ b/kernel/tools/code_generation/preinit_runner/preinit_runner.mk
-@@ -56,7 +56,6 @@ targets += preinit/runner.elf
+@@ -70,6 +70,5 @@ targets += preinit/runner.elf
  $(obj)/preinit/blob.o: $(KSU_RUNNER_TARGET)
  asflags-y += -DKSU_PREINIT_RUNNER_BIN=\"$(KSU_RUNNER_BIN)\"
  else
@@ -180,7 +115,6 @@ index 4c6546b3..043e3233 100644
 -ccflags-y += -DKSU_NO_PREINIT
 +$(error -- $(REPO_NAME): install target UAPI headers to build the required preinit runner)
  endif
- 
 diff --git a/kernel/tools/kernel_compat.mk b/kernel/tools/kernel_compat.mk
 index 45a386cd..21d43561 100644
 --- a/kernel/tools/kernel_compat.mk

@@ -35,7 +35,7 @@ def main():
         if len(columns) == 3:
             symbols.setdefault(columns[2], []).append(int(columns[0], 16))
     assert len(symbols.get("module_blacklist", [])) == 1, "ambiguous kernel module_blacklist symbol"
-    assert len(symbols.get("ksu_module_blacklist_slot", [])) == 1, "driver private slot missing"
+    assert len(symbols.get("kernel_module_blacklist", [])) == 1, "driver private slot missing"
     for name in ("ksu_handle_init_module", "ksu_handle_finit_module", "ksu_setup_preinit_file",
                  "ksu_preinit_handle_post_execveat", "ksu_preinit_runner_start", "ksu_preinit_runner_end",
                  "susfs_set_priority_uid_filter", "susfs_is_priority_uid_filtered", "hm_encode_fh",
