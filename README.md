@@ -1,3 +1,6 @@
+> [!IMPORTANT]
+> **本项目已停止维护。** 仓库即将存档，后续将停止上游同步、问题修复和版本发布。现有源码和 [历史 Release](https://github.com/chorusfruit-233/OnePlus_SDM845_BakaSU_SUSFS/releases) 仍可查阅和下载。
+
 <div align="center">
 
 # OnePlus 6/6T BakaSU + SUSFS
