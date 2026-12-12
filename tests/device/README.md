@@ -154,15 +154,16 @@ chmod 0755 /data/local/tmp/run-droidspaces-check.sh
 EOF
 ```
 
-The helper also accepts the path to a separately installed v7 backend. Its stdout is
-the official `--format check` JSON, including `requirements_met` and individual
-probe results. Inspect `requirements_met`, not just the process exit code: the
-upstream check can exit successfully while reporting missing requirements.
+The helper also accepts the path to a separately installed v7 backend. It uses
+`--json check` or the older `--format check` when advertised by the backend.
+Inspect `requirements_met` and the individual probes in the JSON output.
+The check can exit successfully while reporting missing requirements.
 Upstream checks temporarily create and remove probe interfaces;
 they do not start a container or rewrite its configuration.
 
 Expect the core requirements, macvlan, IPv6 NAT, CPU accounting, memory limits and
-process limits to pass on a correctly booted device. `cpu_limit` is intentionally
+process limits to pass on a correctly booted device. On v7.3.0, check
+`cpu_pinning` for the cpuset controller used by `--cpuset-cpus`. `cpu_limit` is intentionally
 unavailable: the selected Qualcomm WALT scheduler excludes CFS bandwidth in this
 4.9 tree. If a resource controller fails despite its kernel option, inspect the
 actual `/proc/cmdline` for `cgroup_disable=` and Android policy/mount restrictions.

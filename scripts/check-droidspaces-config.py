@@ -48,7 +48,7 @@ def main():
     for token in command_line.split():
         if token.startswith("cgroup_disable="):
             disabled = set(token.partition("=")[2].split(","))
-            if disabled & {"all", "memory", "cpu", "cpuacct", "pids"}:
+            if disabled & {"all", "memory", "cpu", "cpuacct", "cpuset", "pids"}:
                 errors.append(f"Resource controllers disabled by CONFIG_CMDLINE: {token}")
 
     report = {
@@ -64,6 +64,7 @@ def main():
                           config.get("CONFIG_MEMCG_SWAP_ENABLED") == "y",
             "pids_limit": config.get("CONFIG_CGROUP_PIDS") == "y",
             "cpu_accounting": config.get("CONFIG_CGROUP_CPUACCT") == "y",
+            "cpu_pinning": config.get("CONFIG_CPUSETS") == "y",
             "cpu_quota": cpu_quota,
         },
         "cpu_quota_policy": profile["cpu_quota_policy"],

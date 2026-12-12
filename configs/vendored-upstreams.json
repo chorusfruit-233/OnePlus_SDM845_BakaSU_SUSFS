@@ -3,11 +3,11 @@
     "version": "v2.4.0",
     "repo": "https://gitlab.com/simonpunk/susfs4ksu.git",
     "ref": "gki-android14-6.1",
-    "commit": "662d50f09ab71ff570279ee8869460b703b74ed3",
+    "commit": "84b95fd9aa1e653a8a876ccfb7ef47cff4e47586",
     "port_repo": "https://github.com/JackA1ltman/NonGKI_Kernel_Build_2nd.git",
     "port_ref": "mainline",
-    "port_commit": "6b99f9104903d6ba7d785210df5f7b4ecce27308",
-    "core_commit": "662d50f09ab71ff570279ee8869460b703b74ed3",
+    "port_commit": "416495e9adb2646078ace24b2ee82f549bb6629e",
+    "core_commit": "84b95fd9aa1e653a8a876ccfb7ef47cff4e47586",
     "selinux_integration": "BakaSU NonGKI automatic hooks; LineageOS 4.9 adaptation",
     "bakasu_patch_base": "4ca505a878d9a3d9584417ef6b7fa443f2e516d5",
     "bakasu_reviewed_files": {
@@ -17,8 +17,8 @@
       "kernel/selinux/selinux.c": "7bc8b69fa235f1a199c0940bbf18761c30b7ff388d23ae6a1c4db0ed32957678",
       "kernel/runtime/ksud_integration.c": "7874d7dd10eed9d6c596c79e07c9faab654994f7dea48ee2a2b238dd0b9b7481",
       "kernel/core/init.c": "3a67b501e774fcb580e3fe333654674ecc5b623c4c61609fa6c7e34cf40ea94d",
-      "kernel/tools/kernel_compat.mk": "dd4a14a3d5dd2f8e185ce63ca7d73972672878eaf7e00da93bc96acf2fa1380f",
-      "kernel/compat/kernel_compat.h": "989c6de1df6e9d4cd3d9e4991d8311bcbb6126d5449249a45c369a623436825f",
+      "kernel/tools/kernel_compat.mk": "afaffd3ea7070d5a49c6aa8edeafa40d72ab62ca370742d3a68c886e84813e24",
+      "kernel/compat/kernel_compat.h": "080538111a2a85aeb5753f5b69d4121ec59e6c45fdf812619a3a7c911e0d541d",
       "kernel/tools/susfs_compat.mk": "77b42e0bf26d7c1a79de13be8e898a50bbd23af94e83b5ba76dc395eef17e212",
       "kernel/Kbuild": "90dbdf86cb1db908a2094496e9bfe07c60624d4643a21e3eac23d8c02c7f7e5c",
       "kernel/include/arch.h": "2b17abfffaea26fdc169dabb6960536432d493d692d954422db2ad3e2e8c01bf",
@@ -39,11 +39,11 @@
       "uapi/supercall.h": "ca9b0db60a58ad8252d268f75b4283676e2fb95c5274d5b8f482ac74607e7d9d",
       "kernel/policy/feature.c": "078b8465190f51373c345f10fe500361c56f0961a80728362043b0f75e8e15f5",
       "kernel/infra/symbol_resolver.c": "cbe68bb810fde0fec4ea415332414ac885fc085fce65a588bc127946b53989d4",
-      "kernel/supercall/dispatch.c": "4e47944d5701bbfeedd509f1c3f8a877909ec4bd2577ea9f8fa2530cf9aa0e1d",
+      "kernel/supercall/dispatch.c": "a7d8eb0d42bbfd6de46a2f50548d870ba09c687bda492ff55088f71b949baaf2",
       "kernel/preinit/preinit.c": "cbc553aeb19bf59307c1130dae66d70546974eba4f01e85fec8e4cc21a2c230b",
       "kernel/tools/manual_hook_check.mk": "1730356ba9ef0fb5d3e943198de0396bbbaad3f5bbe368277bb842b0409ed77b",
       "kernel/feature/module_blacklist.h": "746dabd2ee63c5cf924defc0d5d86196f5e9d727480e6abecdc046dc207fed0e",
-      "kernel/manager/throne_tracker.c": "f5366cf6822bdd5a09e05bd55511ba2f8d03fcc7acfe72702800e00de8f50116",
+      "kernel/manager/throne_tracker.c": "d9d6d7790b30ebc53ccf854d7be6561455c708b74610bd75fa78e7f355465744",
       "kernel/infra/btf_parser.c": "cc81049786568bd9adad4b8428d4f13165433e277a555863e4c837efaff5cac2",
       "kernel/infra/btf_parser.h": "56efa2dce3f33d650745ec172927f6b2275a5b0085283a80227d9e66be10d3b5",
       "kernel/infra/file_wrapper.c": "81dfdf4ff567d3ba6127846ab2519f7d65cbaa0f1ea2fac8ddd70d99e9759426",
@@ -60,9 +60,11 @@
       "kernel/compat/kernel_compat.c": "a058a6df4f77713c4e522d2739960c1ba93f05e685de79d8d102eb383e9c24da",
       "kernel/runtime/boot_event.c": "9fa4f2e96efdd2f345292f99df0b29b869ffc3e2eb51e89800339f0f923b8bd0",
       "kernel/tools/static_export_check.mk": "1fad20b842e4e8d54952a0286e4d29b1edc0d9690135220f59ac508873e67f1a",
-      "kernel/hook/syscall_event_bridge.c": "b8e8558bfc48ae16bfd2999b20f5e3b6f5d98c01ef33e32987042dfaaec98991"
+      "kernel/hook/syscall_event_bridge.c": "b8e8558bfc48ae16bfd2999b20f5e3b6f5d98c01ef33e32987042dfaaec98991",
+      "kernel/manager/apk_sign.c": "5f8f0ba5bc13ed7c5c5fccc134e1859d1a68699b1ea379e3207184a3a87f254d",
+      "kernel/policy/allowlist.c": "b4f0140e58507248fffd88f7ebb541ec0ab0dcd107d927c075c3b11bf4ec534c"
     },
-    "bakasu_reviewed_commit": "7752a11d391a24887045e7a6cc3679bc5fa038f7",
+    "bakasu_reviewed_commit": "ee6f4c6d95aceb355856382e933b796e32df47d1",
     "local_adaptations": [
       "Linux 4.9 offset-based kernel_read and bounded short-read handling for packages.list",
       "Keep configuration-generation checks, transactional errors and NULL-safe RCU retirement",
@@ -73,14 +75,15 @@
       "Share sdcardfs lower-inode marks across storage views and preserve owner access",
       "Filter directory entries before writing user offsets or changing buffer error state, using one native and compat inode lookup",
       "Serialize reserved mount and device ID allocation with the native 4.9 allocator locks",
-      "Give redirected opens a fresh file and preserve readlink errors after the VFS permission check"
+      "Give redirected opens a fresh file and preserve readlink errors after the VFS permission check",
+      "Retain the 4.9 kallsyms build and full linked symbol table for kernel diagnostics and in-tree symbol consumers"
     ]
   },
   "hybridmount": {
     "version": "hm1",
     "repo": "https://github.com/Hybrid-Mount/meta-hybrid_mount.git",
     "ref": "dev",
-    "commit": "92464a4222007e210a89ca0620d0333cd57b5c87",
+    "commit": "37f468d2b69c638991a3088bcb6e1a63b6c65c44",
     "source_path": "module/vfs/src",
     "license": "GPL-2.0-only",
     "source_tree": "1c5e37637e6738c8b68763d77619c150afaf28f0"
@@ -95,7 +98,7 @@
   },
   "linux_firmware": {
     "repo": "https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git",
-    "commit": "5ae5dd3d6a31683276d787cfb35e26fb18532ca9",
+    "commit": "7d1d3d659ed51dc821c846aefa2fff66e988dca2",
     "files": {
       "htc_9271.fw": "b5c123f9a8f2b0388eddd630860c100b4fe889ccdb4fcf24bc88b0fe2df3e59e",
       "rt2870.bin": "251b8918391eac6415d60dca239e415aad0177e885376f2a17782e64fcbbe317",

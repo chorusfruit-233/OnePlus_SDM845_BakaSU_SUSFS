@@ -16,4 +16,8 @@ if [ ! -x "$binary" ]; then
     exit 2
 fi
 export DS_NO_PROXY=1
-exec "$binary" --format check
+# Early v7 backends named the JSON switch --format.
+if "$binary" help 2>&1 | grep -q -- '--format'; then
+    exec "$binary" --format check
+fi
+exec "$binary" --json check

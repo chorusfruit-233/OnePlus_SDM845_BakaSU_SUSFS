@@ -1,13 +1,10 @@
-> [!IMPORTANT]
-> **本项目已停止维护。** 仓库即将存档，后续将停止上游同步、问题修复和版本发布。现有源码和 [历史 Release](https://github.com/chorusfruit-233/OnePlus_SDM845_BakaSU_SUSFS/releases) 仍可查阅和下载。
-
 <div align="center">
 
 # OnePlus 6/6T BakaSU + SUSFS
 
 基于 LineageOS Linux 4.9.337 的可复现 AnyKernel3 自动构建项目
 
-[![Build AK3](https://github.com/chorusfruit-233/OnePlus_SDM845_ReSukiSU_SUSFS/actions/workflows/build-ak3.yml/badge.svg)](https://github.com/chorusfruit-233/OnePlus_SDM845_ReSukiSU_SUSFS/actions/workflows/build-ak3.yml)
+[![Build AK3](https://github.com/chorusfruit-233/OnePlus_SDM845_BakaSU_SUSFS/actions/workflows/build-ak3.yml/badge.svg)](https://github.com/chorusfruit-233/OnePlus_SDM845_BakaSU_SUSFS/actions/workflows/build-ak3.yml)
 [![Kernel](https://img.shields.io/badge/kernel-4.9.337-informational)](https://github.com/LineageOS/android_kernel_oneplus_sdm845)
 [![BakaSU](https://img.shields.io/badge/BakaSU-integrated-success)](https://github.com/Baka-SU/BakaSU)
 [![SUSFS](https://img.shields.io/badge/SUSFS-v2.4.0_inline_hook-orange)](https://github.com/JackA1ltman/NonGKI_Kernel_Build_2nd)
@@ -58,7 +55,8 @@ ramdisk、内核模块或 vendor 接口差异而不兼容。不要在未备份�
 ### BakaSU 与 SUSFS
 
 - BakaSU 默认跟踪 `main`，每次构建先解析并记录实际提交。
-  4.9 preinit 兼容补丁已重基到 `7752a11d`。上游改动已审阅的文件时，构建会要求重新核对。
+  已核对 `ee6f4c6d` 的字符串复制兼容更新，使用本树提供的 `strscpy` 和 `strscpy_pad`。
+  上游改动已审阅的文件时，构建会要求重新核对。
 - 已审查 `main @ 896e8981` 的 32 位用户空间兼容更新：保留 SUSFS inline hooks，
   使用上游系统调用号生成器。CI 同时检查
   原生/32 位寄存器、指针及系统调用号处理；设备端兼容行为仍需真机验证；
@@ -78,8 +76,9 @@ ramdisk、内核模块或 vendor 接口差异而不兼容。不要在未备份�
   依赖旧变量判断分支的模块需同步更新；
 - SUSFS **v2.4.0** 以自包含补丁形式 vendored（`patches/lineage-4.9/susfs-4.9.patch`，
   基于 [JackA1ltman/NonGKI_Kernel_Build_2nd](https://github.com/JackA1ltman/NonGKI_Kernel_Build_2nd)
-  的 `susfs_patch_to_4.9.patch` 移植，并同步官方
-  `gki-android14-6.1 @ 662d50f09ab7`），构建不再依赖 GitLab 上游。
+  的 `susfs_patch_to_4.9.patch` 移植，已核对官方
+  `gki-android14-6.1 @ 84b95fd9aa1e` 与 4.9 移植 `416495e9adb2`）。
+  核心源码与上次一致，沿用 4.9 的 kallsyms 构建流程。
   新增路径 UID 允许列表，并保留应用 UID 优先级过滤、四个 priority/ioprio 系统调用钩子，以及
   `clone_mnt()` 的 unshared mount ID 标记修复；版本号仍为官方 v2.4.0。
   BakaSU 已补齐控制命令与安装/卸载应用后的 UID 刷新，4.9 使用私有分配兼容层、
@@ -130,12 +129,12 @@ CI 在编译前执行 `tests/host/test-selinux-cleanup.py`，从已准备的 Bak
 [`tests/device/README.md`](tests/device/README.md)。测试不修改 SELinux 策略，也不
 将未覆盖的接口或统计结果自动宣称为修复成功。
 
-本次全部上游核对结果及适配边界见 [2026-12-03 更新记录](docs/upstream-update-20261203.md)。
+本次全部上游核对结果及适配边界见 [2026-12-12 更新记录](docs/upstream-update-20261212.md)。
 
 ### Hybrid Mount VFS（内建）
 
 - [Hybrid-Mount/meta-hybrid_mount](https://github.com/Hybrid-Mount/meta-hybrid_mount)
-  的内建 VFS 驱动已核对到 `dev @ 92464a422200`，驱动源码与 `b0fa65581aff` 相同，以自包含补丁
+  的内建 VFS 驱动已核对到 `dev @ 37f468d2b69c`，驱动源码与 `b0fa65581aff` 相同，以自包含补丁
   `patches/lineage-4.9/hybridmount-4.9.patch` vendored；同步 backing 权限、noexec/nodev、只读句柄缓存和原生目录隔离；
 - 同步 inode/RCU 引用、规则替换缓存、按 UID 区分的同名子项、父目录转换、
   seqcount 写侧与分配失败回滚修复；内建 ext4 export encoder 防护覆盖
@@ -218,7 +217,7 @@ CI 在编译前执行 `tests/host/test-selinux-cleanup.py`，从已准备的 Bak
 - CAKE 更新到 `dtaht/sch_cake @ 53ff94d4b580`，同步现代 netlink 参数/统计
   接口及旧内核兼容层，包含 TCP options 解析越界修复；保留 FQ、FQ_CODEL 与 PIE；
 - TTL/HL target、IPSet、IPv6 NAT；
-- 对照 Droidspaces **v7.2.0** 和主线要求（`cddfb8c09931`）启用
+- 对照 Droidspaces **v7.3.0** 和主线要求（`7103b9f8aa9f`）启用
   namespaces、cgroups、seccomp、veth、bridge、IPv4/IPv6 NAT、macvlan、
   overlayfs、TMPFS XATTR/POSIX ACL、CPU 使用统计、内存和进程数限额；
 - 补齐 macvlan 与 UFW/Fail2Ban 使用的 `xt_recent`；4.9 的 netfilter 旧配置名
@@ -227,7 +226,8 @@ CI 在编译前执行 `tests/host/test-selinux-cleanup.py`，从已准备的 Bak
   swap 记账，支持 Droidspaces 的容器 swap 限制；无需增加 `swapaccount=1`，
   真机启动参数仍不能包含 `swapaccount=0`；
 - 保留 Qualcomm WALT。该树的 `CONFIG_CFS_BANDWIDTH` 依赖 `!SCHED_WALT`，
-  所以 Droidspaces 的 `--cpus` 配额不可用，CPU 使用统计与 cpuset 仍可用；
+  所以 Droidspaces 的 `--cpus` 配额不可用，支持 CPU 使用统计与 `--cpuset-cpus` 绑核。
+  真机需挂载 cpuset 控制器，启动参数不能含 `cgroup_disable=cpuset`；
 - 官方 NonGKI cgroup 前缀修复已在基础补丁内适配；本基线没有 `xt_qtaguid.c`，
   对它的 panic 修复不适用。4.9 没有压缩固件加载器，使用未压缩固件；
 - CI 运行 `scripts/check-droidspaces-config.py`，核对 v7 配置和资源控制器，
@@ -248,7 +248,7 @@ v7.1.0 及更早版本不够；new mount API 的兼容由该运行时处理。ne
 `TIOCGPTPEER` 与高通 UART 的 `TIOCPMGET` 共用 `0x5441`，因此只在 PTY
 设备上处理前者，串口请求继续传递给驱动。这样保留 systemd 的 PTY 功能，
 同时避免拦截蓝牙 HAL 的 UART 时钟开启请求。
-刷入后的实际能力用 v7 后端的 `droidspaces --format check` 检查，操作见
+刷入后的实际能力用 v7 后端的 `droidspaces --json check` 检查，操作见
 [`tests/device/README.md`](tests/device/README.md)。配置检查不代表真机已经启动容器。
 
 ### 安全与通用优化
@@ -266,7 +266,7 @@ v7.1.0 及更早版本不够；new mount API 的兼容由该运行时处理。ne
 
 ## 获取构建产物
 
-1. 打开 [Actions 页面](https://github.com/chorusfruit-233/OnePlus_SDM845_ReSukiSU_SUSFS/actions/workflows/build-ak3.yml)。
+1. 打开 [Actions 页面](https://github.com/chorusfruit-233/OnePlus_SDM845_BakaSU_SUSFS/actions/workflows/build-ak3.yml)。
 2. 选择最近一次成功且实际执行了 `build` job 的运行。
 3. 在页面底部下载 `OnePlus6-6T-lineage-4.9-ak3` artifact。
 4. 解压 artifact，核对 `SHA256SUMS` 后再使用其中的 AK3 ZIP。
@@ -336,7 +336,7 @@ SUSFS 补丁的哈希）和所有上游 commit 共同组成 build key：
 | Kernel | [LineageOS/android_kernel_oneplus_sdm845](https://github.com/LineageOS/android_kernel_oneplus_sdm845) | 固定基线 commit |
 | BakaSU | [Baka-SU/BakaSU](https://github.com/Baka-SU/BakaSU) | 默认跟踪 `main`，校验配套实现 |
 | SUSFS v2.4.0 | 自包含补丁（源自 [JackA1ltman/NonGKI_Kernel_Build_2nd](https://github.com/JackA1ltman/NonGKI_Kernel_Build_2nd)） | vendored，随仓库版本变化 |
-| Hybrid Mount VFS | [Hybrid-Mount/meta-hybrid_mount](https://github.com/Hybrid-Mount/meta-hybrid_mount)（dev 分支） | vendored，核对到 `92464a422200`，内建 hm1 provider |
+| Hybrid Mount VFS | [Hybrid-Mount/meta-hybrid_mount](https://github.com/Hybrid-Mount/meta-hybrid_mount)（dev 分支） | vendored，核对到 `37f468d2b69c`，内建 hm1 provider |
 | RTL8812AU/8821AU/8814AU | [aircrack-ng/rtl8812au](https://github.com/aircrack-ng/rtl8812au) | 默认跟踪 `v5.6.4.2`（构建时克隆 + 适配补丁） |
 | CAKE | [dtaht/sch_cake](https://github.com/dtaht/sch_cake) | 固定最新 `53ff94d4b580`，同步 4.9 兼容层和 UAPI |
 | BBRv3 patches | [WildKernels/kernel_patches](https://github.com/WildKernels/kernel_patches) | 稀疏拉取 `common/bbrv3` |
