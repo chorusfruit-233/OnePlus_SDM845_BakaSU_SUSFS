@@ -429,6 +429,19 @@
       ]
     },
     {
+      "file": "patches/lineage-4.9/lineage-hide-4.9.patch",
+      "sha256": "a845889bfb3fd92d59356566436913fb6c1e84df818bb1e269db796ea1024315",
+      "group": "LineageOS path display",
+      "review": "2026-12-12: Only edit temporary d_path strings after error checks, before truncation or escaping. Keep regular seq_path, VFS lookup and SUSFS redirects intact.",
+      "result": "display-only",
+      "verification": "ARM64 component guest checks the real UID threshold, proc symlinks, mapped paths and filesystem access.",
+      "touched_files": [
+        "fs/proc/base.c",
+        "fs/seq_file.c",
+        "include/linux/lineage_hide.h"
+      ]
+    },
+    {
       "file": "patches/lineage-4.9/mihomo-cgroup-4.9.patch",
       "sha256": "742a15d12bb11f04a92c3552a4386926610c07574bf9fb606be566561811ca32",
       "group": "Mihomo cgroup",
@@ -735,8 +748,8 @@
     },
     {
       "file": "scripts/prepare-sources.sh",
-      "sha256": "08760f937e05f4bacbaaf5ddcb53f7cac970486b3ec51da99f61ae4baa74a390",
-      "followup_review": "2026-11-22: Pin the three firmware files to the reviewed linux-firmware revision and verify each SHA-256 before building."
+      "sha256": "833d3f622db0a4e35e21746e8744976a08e38fbb1436a1295419065d69280356",
+      "followup_review": "2026-11-22: Pin the three firmware files to the reviewed linux-firmware revision and verify each SHA-256 before building. 2026-12-12: Apply the ROM path display patch after SUSFS before committing prepared sources."
     },
     {
       "file": "scripts/source_revisions.py",

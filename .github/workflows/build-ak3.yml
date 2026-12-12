@@ -600,6 +600,7 @@ jobs:
             echo "bakasu_upstream=$(python3 scripts/source_revisions.py kernel/KernelSU --upstream)"
             echo "source_revisions=source-revisions.json"
             echo "source_status=committed-adaptations-clean"
+            echo "lineage_hide_patch=$(sha256sum patches/lineage-4.9/lineage-hide-4.9.patch | cut -c1-12)"
             echo "security_audit=2026-11-05"
             echo "security_patchset=$(sha256sum configs/security-backports.json | cut -c1-12)"
             echo "security_scope=ASB-2026-09-through-2026-11-kernel-and-Qualcomm;custom-patch-audit"

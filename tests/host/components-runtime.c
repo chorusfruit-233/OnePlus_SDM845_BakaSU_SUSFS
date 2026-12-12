@@ -18,6 +18,8 @@
 #include <sys/fsuid.h>
 #include <sys/inotify.h>
 #include <sys/ioctl.h>
+#include <sys/mman.h>
+#include <sys/prctl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
@@ -92,6 +94,67 @@ static void expect_file(const char *path, const char *expected)
     CHECK(read(fd, buffer, sizeof(buffer) - 1) == (ssize_t)strlen(expected));
     CHECK(!strcmp(buffer, expected));
     CHECK(close(fd) == 0);
+}
+
+static void check_proc_path(const char *file, const char *expected)
+{
+    char line[512];
+    FILE *stream = fopen(file, "r");
+    CHECK(stream);
+    bool found = false;
+    while (fgets(line, sizeof(line), stream)) {
+        if (strstr(line, expected)) {
+            found = true;
+            break;
+        }
+    }
+    CHECK(fclose(stream) == 0 && found);
+}
+
+static void test_lineage_hide(void)
+{
+    const char *original = "/testfs/Lineage-crDroid-AOSPA-PixelExperience-OmniROM-ProtonAOSP-lineage.so";
+    const char *display = "/testfs/Lineagx-crDroix-AOSPx-PixelExperiencx-OmniROx-ProtonAOSx-lineagx.so";
+    const uid_t readers[] = {9999, 10000, 110001};
+    write_file(original, "content");
+    for (size_t i = 0; i < sizeof(readers) / sizeof(readers[0]); i++) {
+        pid_t child = fork();
+        CHECK(child >= 0);
+        if (!child) {
+            CHECK(setuid(readers[i]) == 0);
+            /* Restore normal /proc/self ownership after changing credentials. */
+            CHECK(prctl(PR_SET_DUMPABLE, 1) == 0);
+            const char *expected = readers[i] < 10000 ? original : display;
+            int fd = open(original, O_RDONLY);
+            CHECK(fd >= 0);
+            char link[96], target[128] = {0};
+            snprintf(link, sizeof(link), "/proc/self/fd/%d", fd);
+            CHECK(readlink(link, target, sizeof(target)) == (ssize_t)strlen(expected));
+            CHECK(!strcmp(target, expected));
+            size_t limit = strlen("/testfs/Lineage");
+            memset(target, 0, sizeof(target));
+            CHECK(readlink(link, target, limit) == (ssize_t)limit);
+            CHECK(!memcmp(target, expected, limit) && target[limit] == 0);
+            expect_file(link, "content");
+            CHECK(access(display, F_OK) == -1 && errno == ENOENT);
+
+            size_t size = getpagesize();
+            void *mapping = mmap(NULL, size, PROT_READ, MAP_PRIVATE, fd, 0);
+            CHECK(mapping != MAP_FAILED);
+            snprintf(link, sizeof(link), "/proc/self/map_files/%lx-%lx",
+                     (unsigned long)mapping, (unsigned long)mapping + size);
+            CHECK(readlink(link, target, sizeof(target)) == (ssize_t)strlen(expected));
+            CHECK(!memcmp(target, expected, strlen(expected)));
+            check_proc_path("/proc/self/maps", expected);
+            check_proc_path("/proc/self/smaps", expected);
+            CHECK(munmap(mapping, size) == 0 && close(fd) == 0);
+            _exit(0);
+        }
+        int status;
+        CHECK(waitpid(child, &status, 0) == child && WIFEXITED(status) && !WEXITSTATUS(status));
+    }
+    CHECK(unlink(original) == 0);
+    puts("PASS components_lineage_hide");
 }
 
 static void test_hybridmount(void)
@@ -357,6 +420,7 @@ int main(void)
     CHECK(access("/tmp/memcg/memory.memsw.usage_in_bytes", R_OK) == 0);
     CHECK(access("/tmp/memcg/memory.memsw.limit_in_bytes", R_OK) == 0);
     puts("PASS components_memcg_swap_enabled_by_default");
+    test_lineage_hide();
     test_hybridmount();
     test_rekernel(); test_cake();
     puts("COMPONENTS_RUNTIME_PASS");

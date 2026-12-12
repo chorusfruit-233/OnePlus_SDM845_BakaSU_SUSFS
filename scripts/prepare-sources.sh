@@ -56,6 +56,9 @@ git -C "$kernel_root" apply --whitespace=nowarn "$patch_root/droidspaces-4.9.pat
 git -C "$kernel_root" apply --whitespace=nowarn \
     "$patch_root/susfs-4.9.patch"
 
+# Apply the display-only ROM name changes after SUSFS edits proc readlink.
+git -C "$kernel_root" apply "$patch_root/lineage-hide-4.9.patch"
+
 # Hybrid Mount VFS provider: vendored, independent hm1 keyring protocol.
 # NoMount and Hybrid Mount both replace inode operations and must not coexist.
 if [[ -d "$kernel_root/fs/nomount" ]] ||

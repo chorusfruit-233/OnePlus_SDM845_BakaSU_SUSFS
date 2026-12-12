@@ -122,7 +122,10 @@ The [vendored Hybrid Mount fixtures](hybridmount/README.md) exercise production
 functions with controlled failure injection.
 
 The QEMU test uses the built kernel and a temporary ext4 image made by
-`e2fsprogs`. It invokes the real hm1 keyring interface and checks redirects,
+`e2fsprogs`. At UIDs 9999, 10000 and 110001 it checks ROM name display in
+`fd`, `map_files`, `maps` and `smaps`, including short readlink buffers and
+opening the original path and the descriptor link. It also invokes the real
+hm1 keyring interface and checks redirects,
 xattrs/stat/readdir, ext4 inotify fdinfo, UID-specific whiteouts, rule replacement,
 parent conversion and retained open FDs. It also configures CAKE through the
 modern netlink API, delivers UDP packets and reads packet/byte statistics, and

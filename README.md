@@ -131,6 +131,19 @@ CI 在编译前执行 `tests/host/test-selinux-cleanup.py`，从已准备的 Bak
 
 本次全部上游核对结果及适配边界见 [2026-12-12 更新记录](docs/upstream-update-20261212.md)。
 
+### lineage_hide（内建）
+
+按 [SM8250 参考实现](https://github.com/3515615107/android_kernel_oneplus_sm8250/tree/d4c2d08ef989ed96248c59087cf900a1ef6d1b19)
+适配 Linux 4.9。读取者的实际 UID ≥ 10000 时，`/proc/<pid>/fd`、`map_files`
+的链接文本和 `maps`、`smaps` 的文件路径会对以下名称做大小写无关的等长替换，
+将每次匹配的末字符改成 `x`：
+
+`lineage`、`crdroid`、`aospa`、`pixelexperience`、`omnirom`、`protonaosp`。
+
+匹配范围包括普通文件名。应用若将显示文本当作真实路径重新打开，可能查找失败。
+原路径、文件描述符和权限检查沿用内核原有行为。版本号继续来自已提交的构建源码，
+由打包流程检查 `-dirty`。
+
 ### Hybrid Mount VFS（内建）
 
 - [Hybrid-Mount/meta-hybrid_mount](https://github.com/Hybrid-Mount/meta-hybrid_mount)

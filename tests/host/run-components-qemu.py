@@ -13,6 +13,7 @@ import tempfile
 cpio_entry = runpy.run_path(str(Path(__file__).with_name("run-freezer-qemu.py")))["cpio_entry"]
 
 CASES = (
+    "lineage_hide",
     "rekernel_control_validation", "rekernel_network_namespaces",
     "memcg_swap_enabled_by_default", "hm_protocol_and_uid_cursor",
     "hm_redirect_stat_readdir_xattr", "hm_ext4_inotify_fdinfo",
@@ -91,7 +92,7 @@ def main():
     for case in CASES:
         if f"PASS components_{case}\n" not in output:
             raise SystemExit(f"Missing executed component case {case}; see {args.log}")
-    print(f"PASS: {len(CASES)} real Hybrid Mount/CAKE/memcg cases on 4.9; log: {args.log}")
+    print(f"PASS: {len(CASES)} component cases on 4.9; log: {args.log}")
 
 
 if __name__ == "__main__":
