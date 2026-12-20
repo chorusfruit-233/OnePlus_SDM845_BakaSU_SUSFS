@@ -49,7 +49,7 @@
     },
     {
       "file": "patches/lineage-4.9/bakasu-selinux-4.9.patch",
-      "sha256": "631d79a511d8053f38ed42a5481030525050aee55d8840d5aa26ad9d550c84c8",
+      "sha256": "dbcd8f6297b655d8984a43f795b59672a6c785f6c8f3738dc9080fd4c5ceec4b",
       "group": "BakaSU SELinux",
       "review": "Legacy policy layouts, hook installation rollback, persistence failure propagation and priority-filter configuration guards.",
       "result": "no-new-finding",
@@ -374,6 +374,18 @@
       ]
     },
     {
+      "file": "patches/lineage-4.9/droidspaces-backports/0016-net-let-userns-root-open-raw-IPv4-and-IPv6-sockets-a.patch",
+      "sha256": "74090bbd03b2ebc7ff47691b9e30c193f51ec55c837cb79b322d8654572af0b3",
+      "group": "Droidspaces networking",
+      "review": "Use CAP_NET_RAW in the user namespace owning the IPv4 or IPv6 network namespace. The host network still requires the capability in the initial namespace.",
+      "result": "no-new-finding",
+      "verification": "ARM64 IPv4 and IPv6 build and namespace regression tests",
+      "touched_files": [
+        "net/ipv4/af_inet.c",
+        "net/ipv6/af_inet6.c"
+      ]
+    },
+    {
       "file": "patches/lineage-4.9/hybridmount-4.9.patch",
       "sha256": "db0de74cd25a297afdb5569b412797b224b26b391ae1b6acb47c9f2780fd0dfd",
       "group": "Hybrid Mount",
@@ -686,7 +698,7 @@
     },
     {
       "file": "patches/lineage-4.9/susfs-4.9.patch",
-      "sha256": "66b174c1136c67474a86701fdf83547efd9f5d07c77951c65979be5897d79447",
+      "sha256": "94eba4fa0a04ac5b0ae62e3eb07fa0887e86585000950d88ac1f2a06bd84da80",
       "group": "SUSFS",
       "review": "Inode hash collisions, string boundaries, first allocation, reverse-rule replacement, readlink ABI and priority-filter publication/fault cleanup.",
       "result": "fixed",
@@ -769,7 +781,7 @@
     "drivers/hid/hid-core.c": "547cab3499d08e7cc195f01c4f8ef48b1c80ec6686acc0d2e5ad1617354f8d08",
     "drivers/rekernel/rekernel.c": "a938df7f5e95c3402ccbe40a971d0606306c5daee08a6ce80fee98a2c3e4109a",
     "fs/hybridmount/hybridmount.c": "1a24ca8082c1ece25c50f0aca44ef84c8038d5e87b3a1080044d794e3950ebae",
-    "fs/susfs.c": "b308b9452ff4de8b1935cea9654b89b9d8f86004209a4082b42ed9bf442723ff",
+    "fs/susfs.c": "e31f759f2c61aa627aef2c5e3829ecda955dfbabbb1bd6c3345db0e931c0ad9e",
     "net/bluetooth/rfcomm/sock.c": "147b146d8125c88853101de01344d7f1699758fafb6e1e89fa00223fb2f22abe",
     "net/bluetooth/sco.c": "302f842d00336f871420578524c32bfdbcae6a8b11aabfc2ebed1ce6be4186cf",
     "net/core/skbuff.c": "f7a07639124a6aacd689b8d00909f10732c95d8cee90b9ec3fdaf38969057368",

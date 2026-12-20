@@ -13,10 +13,11 @@ python3 tests/host/run-droidspaces-qemu.py \
   --log artifacts/droidspaces-tests/qemu.log
 ```
 
-Runs twelve syscall groups per ABI on the actual 4.9 guest: pidfd wait/poll/kill,
+Runs fourteen syscall groups per ABI on the 4.9 guest, covering pidfd wait/poll/kill,
 statx ABI and bind-mount metadata, utimensat, faccessat2 real/effective credentials,
 close_range, socket options, namespace ioctls, PTY flags/error paths, serial ioctl
-forwarding and nexthop enumeration. The test uses the kernel's statx/nsfs/tty
+forwarding, nexthop enumeration and IPv4/IPv6 raw socket permissions in a
+child user namespace on both the original and a private network. The test uses the kernel's statx/nsfs/tty
 UAPI with each target libc. The serial case sends Qualcomm's TIOCPMGET (0x5441)
 to the QEMU PL011: its normal ENOTTY fallback must not be replaced by the PTY
 handler's EIO. It covers both ARM64 and AArch32; actual SDM845 clock votes and

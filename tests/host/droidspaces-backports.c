@@ -8,6 +8,7 @@
 #include <linux/rtnetlink.h>
 #include <linux/stat.h>
 #include <net/if.h>
+#include <netinet/in.h>
 #include <poll.h>
 #include <sched.h>
 #include <signal.h>
@@ -348,6 +349,28 @@ static void test_nexthop(void)
     close(fd);
 }
 
+static void raw_sockets_in_userns(void)
+{
+    /* Isolate CAP_NET_RAW from the optional Android AID_INET check. */
+    gid_t inet_group = 3003;
+    CHECK(setgroups(1, &inet_group) == 0);
+    CHECK(unshare(CLONE_NEWUSER) == 0);
+    EXPECT_ERROR(socket(AF_INET, SOCK_RAW, IPPROTO_ICMP), EPERM);
+    EXPECT_ERROR(socket(AF_INET6, SOCK_RAW, IPPROTO_ICMPV6), EPERM);
+
+    /* The new network belongs to this user namespace. No packets are sent. */
+    CHECK(unshare(CLONE_NEWNET) == 0);
+    int v4 = socket(AF_INET, SOCK_RAW, IPPROTO_ICMP);
+    CHECK(v4 >= 0 && close(v4) == 0);
+    int v6 = socket(AF_INET6, SOCK_RAW, IPPROTO_ICMPV6);
+    CHECK(v6 >= 0 && close(v6) == 0);
+}
+
+static void test_raw_sockets(void)
+{
+    child_case(raw_sockets_in_userns);
+}
+
 int main(void)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -366,6 +389,7 @@ int main(void)
         {"bindtoifindex", test_bindtoifindex}, {"peergroups", test_peergroups},
         {"peergroups_race", test_peergroups_race}, {"nsfs", test_nsfs}, {"ptypeer", test_ptypeer},
         {"ptypeer_error", test_ptypeer_error}, {"nexthop", test_nexthop},
+        {"raw_sockets", test_raw_sockets},
     };
     for (size_t i = 0; i < sizeof(tests) / sizeof(tests[0]); i++) {
         tests[i].function();

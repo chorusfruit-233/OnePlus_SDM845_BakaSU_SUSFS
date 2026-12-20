@@ -1,12 +1,12 @@
 {
   "repository": "https://github.com/Droidspaces/droidspaces-backports",
   "ref": "main",
-  "commit": "be24159e5cc264b4491f5416d8efd9504031c42b",
+  "commit": "20b71baa54ea2041c5c7a82047f3e83584588c6d",
   "runtime": {
     "repository": "https://github.com/ravindu644/Droidspaces-OSS",
     "required_commit": "3132cc9311c5e2582a9c47c40476925b3a9a2c57",
-    "requirement": "v7.2.0 and v7.3.0 include the required new-mount-API fallback",
-    "tested_release": "v7.3.0"
+    "requirement": "v7.6.0 includes the required new-mount-API fallback",
+    "tested_release": "v7.6.0"
   },
   "preserved": {
     "pidfd_base": "already present",
@@ -94,6 +94,11 @@
       "file": "0014-tty-add-TIOCGPTPEER-ioctl.patch",
       "source": "kernel-4.9-series/0014-tty-add-TIOCGPTPEER-ioctl.patch",
       "sha256": "3177d7d150451e76d0d5568df245465c8cee73725f966498f8b856edf0ab8adc"
+    },
+    {
+      "file": "0016-net-let-userns-root-open-raw-IPv4-and-IPv6-sockets-a.patch",
+      "source": "kernel-4.9-series/0016-net-let-userns-root-open-raw-IPv4-and-IPv6-sockets-a.patch",
+      "sha256": "74090bbd03b2ebc7ff47691b9e30c193f51ec55c837cb79b322d8654572af0b3"
     }
   ],
   "systemd_target_range": [

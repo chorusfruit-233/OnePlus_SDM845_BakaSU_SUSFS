@@ -162,7 +162,7 @@ Upstream checks temporarily create and remove probe interfaces;
 they do not start a container or rewrite its configuration.
 
 Expect the core requirements, macvlan, IPv6 NAT, CPU accounting, memory limits and
-process limits to pass on a correctly booted device. On v7.3.0, check
+process limits to pass on a correctly booted device. On v7.6.0, check
 `cpu_pinning` for the cpuset controller used by `--cpuset-cpus`. `cpu_limit` is intentionally
 unavailable: the selected Qualcomm WALT scheduler excludes CFS bandwidth in this
 4.9 tree. If a resource controller fails despite its kernel option, inspect the
