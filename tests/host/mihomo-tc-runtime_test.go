@@ -612,3 +612,55 @@ func TestBackportTCReturnLifetimeIntegration(t *testing.T) {
 		t.Fatalf("released route retained: %v", err)
 	}
 }
+
+// Mihomo sets this limit to zero inside its private TC delivery namespace.
+// A writable global sysctl would also change the phone's TCP close behavior.
+func TestBackportTCPTimeWaitNetnsIntegration(t *testing.T) {
+	requireEBPFIntegration(t, "check per-netns TIME_WAIT limits")
+	backportTCGuest(t)
+	const path = "/proc/sys/net/ipv4/tcp_max_tw_buckets"
+	limit := func() string {
+		t.Helper()
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.TrimSpace(string(data))
+	}
+	runtime.LockOSThread()
+	previous, err := os.Open("/proc/thread-self/ns/net")
+	if err != nil {
+		runtime.UnlockOSThread()
+		t.Fatal(err)
+	}
+	defer previous.Close()
+	host := limit()
+	if host == "0" || host == "" {
+		t.Fatalf("missing host TIME_WAIT capacity: %q", host)
+	}
+	if err := unix.Unshare(unix.CLONE_NEWNET); err != nil {
+		runtime.UnlockOSThread()
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := unix.Setns(int(previous.Fd()), unix.CLONE_NEWNET); err != nil {
+			t.Fatalf("restore host namespace: %v", err)
+		}
+		runtime.UnlockOSThread()
+		if got := limit(); got != host {
+			t.Errorf("child changed host TIME_WAIT limit from %q to %q", host, got)
+		}
+	}()
+	if got := limit(); got != host {
+		t.Fatalf("new namespace TIME_WAIT limit %q, want default %q", got, host)
+	}
+	if err := os.WriteFile(path, []byte("-1"), 0); !errors.Is(err, unix.EINVAL) {
+		t.Fatalf("negative limit: %v, want EINVAL", err)
+	}
+	if err := os.WriteFile(path, []byte("0"), 0); err != nil {
+		t.Fatal(err)
+	}
+	if got := limit(); got != "0" {
+		t.Fatalf("private TIME_WAIT limit %q, want zero", got)
+	}
+}

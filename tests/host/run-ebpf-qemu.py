@@ -34,6 +34,7 @@ MIHOMO_TESTS = (
     "TestBackportTCFailedAssignmentRetainsFlowIntegration",
     "TestBackportTCSocketDeliveryIntegration",
     "TestBackportTCReturnLifetimeIntegration",
+    "TestBackportTCPTimeWaitNetnsIntegration",
     "TestTCReturnRouteReclaimIntegration",
     "TestTCProgramRunIntegration",
     "TestTCIPv6PathIsolationIntegration",

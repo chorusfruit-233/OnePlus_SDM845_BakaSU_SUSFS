@@ -571,6 +571,25 @@
       ]
     },
     {
+      "file": "patches/lineage-4.9/mihomo-tcp-timewait-4.9.patch",
+      "sha256": "ba18550ce1964efcfea3a047e6d155ee72c8b3087fcf94f93fc82d399de7208f",
+      "group": "Mihomo eBPF",
+      "review": "Per-network namespace TCP TIME_WAIT allocation limits and counts for both address families. Keep the initial namespace on the original exported object. Only the per-net sysctl entry references the child row. Shared hash, timer cleanup, recycle policy and DCCP are unchanged.",
+      "result": "no-new-finding",
+      "verification": "ARM64 guest checks that writing the child limit leaves the host unchanged. Upstream Mihomo isolated IPv4/IPv6 repeated-tuple and port collision tests.",
+      "touched_files": [
+        "include/net/inet_timewait_sock.h",
+        "include/net/net_namespace.h",
+        "include/net/netns/ipv4.h",
+        "include/net/tcp.h",
+        "net/ipv4/inet_timewait_sock.c",
+        "net/ipv4/proc.c",
+        "net/ipv4/sysctl_net_ipv4.c",
+        "net/ipv4/tcp_ipv4.c",
+        "net/ipv4/tcp_minisocks.c"
+      ]
+    },
+    {
       "file": "patches/lineage-4.9/rekernel-4.9.patch",
       "sha256": "a208ed5ccad31182f8663c7ff0502711d3221f57807be1ed7bbe6a6d763cfd43",
       "group": "ReKernel",
@@ -777,8 +796,8 @@
     },
     {
       "file": "scripts/prepare-sources.sh",
-      "sha256": "5da1ca72b4f231c36175ced9fde68201a1cbfdd84a8accfb3234458fce90e647",
-      "followup_review": "2026-11-22: Pin the three firmware files to the reviewed linux-firmware revision and verify each SHA-256 before building. 2026-12-12: Apply the ROM path display patch after SUSFS before committing prepared sources."
+      "sha256": "872236689c302170c058cae8bf3300a928fa715f332cb780dd647c70abda5d10",
+      "followup_review": "2026-11-22: Pin the three firmware files to the reviewed linux-firmware revision and verify each SHA-256 before building. 2026-12-12: Apply the ROM path display patch after SUSFS before committing prepared sources. 2026-12-27: Apply the netns cookie and per-net TCP TIME_WAIT patches after the TC backport."
     },
     {
       "file": "scripts/source_revisions.py",

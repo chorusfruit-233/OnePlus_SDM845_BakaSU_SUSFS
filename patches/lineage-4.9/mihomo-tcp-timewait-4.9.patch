@@ -1,0 +1,196 @@
+From: OnePlus SDM845 kernel builder
+Subject: [PATCH] tcp: isolate tcp_max_tw_buckets and TIME_WAIT counts per netns
+
+Backport the per-namespace TCP death row used by Linux v4.19 (GPL-2.0).
+Mihomo's private TC delivery namespace requests zero TIME_WAIT buckets so
+a client can reuse its tuple immediately. Keep the original exported row
+for init_net and the shared 4.9 TCP hash, recycle policy and purge path.
+Append the new row at the end of struct net to keep existing offsets.
+Both address families enter tcp_time_wait(); DCCP keeps its own row.
+
+diff --git a/include/net/inet_timewait_sock.h b/include/net/inet_timewait_sock.h
+index 567017b5f..2d2e8d29f 100644
+--- a/include/net/inet_timewait_sock.h
++++ b/include/net/inet_timewait_sock.h
+@@ -23,22 +23,13 @@
+ #include <linux/workqueue.h>
+ 
+ #include <net/inet_sock.h>
++#include <net/netns/ipv4.h>
+ #include <net/sock.h>
+ #include <net/tcp_states.h>
+ #include <net/timewait_sock.h>
+ 
+ #include <linux/atomic.h>
+ 
+-struct inet_hashinfo;
+-
+-struct inet_timewait_death_row {
+-	atomic_t		tw_count;
+-
+-	struct inet_hashinfo 	*hashinfo ____cacheline_aligned_in_smp;
+-	int			sysctl_tw_recycle;
+-	int			sysctl_max_tw_buckets;
+-};
+-
+ struct inet_bind_bucket;
+ 
+ /*
+diff --git a/include/net/net_namespace.h b/include/net/net_namespace.h
+index b0769f385..7feb83947 100644
+--- a/include/net/net_namespace.h
++++ b/include/net/net_namespace.h
+@@ -146,6 +146,8 @@ struct net {
+ 	struct sock		*diag_nlsk;
+ 	atomic_t		fnhe_genid;
+ 	u64			net_cookie; /* immutable after setup_net() */
++	/* Keep existing SDM845 net member offsets intact. */
++	struct inet_timewait_death_row tcp_death_row;
+ };
+ 
+ #include <linux/seq_file_net.h>
+diff --git a/include/net/netns/ipv4.h b/include/net/netns/ipv4.h
+index b0905b2be..29ce38e87 100644
+--- a/include/net/netns/ipv4.h
++++ b/include/net/netns/ipv4.h
+@@ -28,6 +28,16 @@ struct ping_group_range {
+ 	kgid_t		range[2];
+ };
+ 
++struct inet_hashinfo;
++
++struct inet_timewait_death_row {
++	atomic_t		tw_count;
++
++	struct inet_hashinfo 	*hashinfo ____cacheline_aligned_in_smp;
++	int			sysctl_tw_recycle;
++	int			sysctl_max_tw_buckets;
++};
++
+ struct netns_ipv4 {
+ #ifdef CONFIG_SYSCTL
+ 	struct ctl_table_header	*forw_hdr;
+diff --git a/include/net/tcp.h b/include/net/tcp.h
+index 897385602..f87f4b2aa 100644
+--- a/include/net/tcp.h
++++ b/include/net/tcp.h
+@@ -238,6 +238,12 @@ void tcp_time_wait(struct sock *sk, int state, int timeo);
+ 
+ extern struct inet_timewait_death_row tcp_death_row;
+ 
++/* Retain the exported 4.9 object and its tuning for the initial namespace. */
++static inline struct inet_timewait_death_row *tcp_tw_dr(struct net *net)
++{
++	return net_eq(net, &init_net) ? &tcp_death_row : &net->tcp_death_row;
++}
++
+ /* sysctl variables for tcp */
+ extern int sysctl_tcp_timestamps;
+ extern int sysctl_tcp_window_scaling;
+diff --git a/net/ipv4/inet_timewait_sock.c b/net/ipv4/inet_timewait_sock.c
+index a6b34ac31..132840da3 100644
+--- a/net/ipv4/inet_timewait_sock.c
++++ b/net/ipv4/inet_timewait_sock.c
+@@ -159,7 +159,7 @@ struct inet_timewait_sock *inet_twsk_alloc(const struct sock *sk,
+ {
+ 	struct inet_timewait_sock *tw;
+ 
+-	if (atomic_read(&dr->tw_count) >= dr->sysctl_max_tw_buckets)
++	if (atomic_read(&dr->tw_count) >= READ_ONCE(dr->sysctl_max_tw_buckets))
+ 		return NULL;
+ 
+ 	tw = kmem_cache_alloc(sk->sk_prot_creator->twsk_prot->twsk_slab,
+diff --git a/net/ipv4/proc.c b/net/ipv4/proc.c
+index 8b2213985..8ff953f01 100644
+--- a/net/ipv4/proc.c
++++ b/net/ipv4/proc.c
+@@ -64,7 +64,7 @@ static int sockstat_seq_show(struct seq_file *seq, void *v)
+ 	socket_seq_show(seq);
+ 	seq_printf(seq, "TCP: inuse %d orphan %d tw %d alloc %d mem %ld\n",
+ 		   sock_prot_inuse_get(net, &tcp_prot), orphans,
+-		   atomic_read(&tcp_death_row.tw_count), sockets,
++		   atomic_read(&tcp_tw_dr(net)->tw_count), sockets,
+ 		   proto_memory_allocated(&tcp_prot));
+ 	seq_printf(seq, "UDP: inuse %d mem %ld\n",
+ 		   sock_prot_inuse_get(net, &udp_prot),
+diff --git a/net/ipv4/sysctl_net_ipv4.c b/net/ipv4/sysctl_net_ipv4.c
+index 6cd596ae0..d21f8bbde 100644
+--- a/net/ipv4/sysctl_net_ipv4.c
++++ b/net/ipv4/sysctl_net_ipv4.c
+@@ -307,13 +307,6 @@ static struct ctl_table ipv4_table[] = {
+ 		.mode		= 0644,
+ 		.proc_handler	= proc_dointvec
+ 	},
+-	{
+-		.procname	= "tcp_max_tw_buckets",
+-		.data		= &tcp_death_row.sysctl_max_tw_buckets,
+-		.maxlen		= sizeof(int),
+-		.mode		= 0644,
+-		.proc_handler	= proc_dointvec
+-	},
+ 	{
+ 		.procname	= "tcp_fastopen",
+ 		.data		= &sysctl_tcp_fastopen,
+@@ -705,6 +698,14 @@ static struct ctl_table ipv4_table[] = {
+ };
+ 
+ static struct ctl_table ipv4_net_table[] = {
++	{
++		.procname	= "tcp_max_tw_buckets",
++		.data		= &tcp_death_row.sysctl_max_tw_buckets,
++		.maxlen		= sizeof(int),
++		.mode		= 0644,
++		.proc_handler	= proc_dointvec_minmax,
++		.extra1		= &zero,
++	},
+ 	{
+ 		.procname	= "icmp_echo_ignore_all",
+ 		.data		= &init_net.ipv4.sysctl_icmp_echo_ignore_all,
+@@ -1051,8 +1052,12 @@ static __net_init int ipv4_sysctl_init_net(struct net *net)
+ 			goto err_alloc;
+ 
+ 		/* Update the variables to point into the current struct net */
+-		for (i = 0; i < ARRAY_SIZE(ipv4_net_table) - 1; i++)
+-			table[i].data += (void *)net - (void *)&init_net;
++		for (i = 0; i < ARRAY_SIZE(ipv4_net_table) - 1; i++) {
++			if (table[i].data == &tcp_death_row.sysctl_max_tw_buckets)
++				table[i].data = &tcp_tw_dr(net)->sysctl_max_tw_buckets;
++			else
++				table[i].data += (void *)net - (void *)&init_net;
++		}
+ 	}
+ 
+ 	net->ipv4.ipv4_hdr = register_net_sysctl(net, "net/ipv4", table);
+diff --git a/net/ipv4/tcp_ipv4.c b/net/ipv4/tcp_ipv4.c
+index 4582b6eaf..440a1c964 100644
+--- a/net/ipv4/tcp_ipv4.c
++++ b/net/ipv4/tcp_ipv4.c
+@@ -2474,6 +2474,15 @@ static int __net_init tcp_sk_init(struct net *net)
+ {
+ 	int res, cpu;
+ 
++	/* tcp_init() sizes the initial namespace after tcp_v4_init(). */
++	if (!net_eq(net, &init_net)) {
++		struct inet_timewait_death_row *dr = tcp_tw_dr(net);
++
++		atomic_set(&dr->tw_count, 0);
++		dr->hashinfo = &tcp_hashinfo;
++		dr->sysctl_max_tw_buckets = (tcp_hashinfo.ehash_mask + 1) / 2;
++	}
++
+ 	net->ipv4.tcp_sk = alloc_percpu(struct sock *);
+ 	if (!net->ipv4.tcp_sk)
+ 		return -ENOMEM;
+diff --git a/net/ipv4/tcp_minisocks.c b/net/ipv4/tcp_minisocks.c
+index 25d028a55..aa0100b1a 100644
+--- a/net/ipv4/tcp_minisocks.c
++++ b/net/ipv4/tcp_minisocks.c
+@@ -269,7 +269,7 @@ void tcp_time_wait(struct sock *sk, int state, int timeo)
+ 	if (tcp_death_row.sysctl_tw_recycle && tp->rx_opt.ts_recent_stamp)
+ 		recycle_ok = tcp_remember_stamp(sk);
+ 
+-	tw = inet_twsk_alloc(sk, &tcp_death_row, state);
++	tw = inet_twsk_alloc(sk, tcp_tw_dr(sock_net(sk)), state);
+ 
+ 	if (tw) {
+ 		struct tcp_timewait_sock *tcptw = tcp_twsk((struct sock *)tw);

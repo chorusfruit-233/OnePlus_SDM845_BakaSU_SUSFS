@@ -85,6 +85,15 @@ ARM64 LSE atomics 配置沿用手机原值。Qualcomm audio 的 Kbuild 增加平
 目标套接字的标识，跳过其他网络命名空间的连接。与宿主共享网络命名空间的
 容器具有相同标识，仍受宿主规则影响。
 
+### TC 代理关闭连接后的端口复用
+
+4.9 原来仅在初始网络命名空间提供 `tcp_max_tw_buckets`。代理端先关闭连接后，
+遗留的 TIME_WAIT 套接字可能接收同一客户端重新连接的 SYN，导致连接重试。
+`patches/lineage-4.9/mihomo-tcp-timewait-4.9.patch` 参考 Linux v4.19，
+给每个独立网络提供各自的 TCP TIME_WAIT 计数、上限和 `sockstat` 统计。
+Mihomo 可在专用网络中将上限设为零。宿主继续使用 4.9 原有的导出对象和配置。
+新建网络默认按 TCP 哈希表大小分配上限，IPv4 和 IPv6 共用该网络的计数。
+
 ## 可重复验证
 
 测试对象固定为 [liuran001/mihomo](https://github.com/liuran001/mihomo)
@@ -100,6 +109,11 @@ ARM64 LSE atomics 配置沿用手机原值。Qualcomm audio 的 Kbuild 增加平
 补充用例 `TestBackportCgroupNetnsIntegration` 让两个子进程各自在创建套接字前
 写入同一 `cgroup.procs`，其中一个子进程使用独立网络。通过真实 Mihomo
 程序检查 UDP 对端地址，确认宿主连接被重定向、独立网络中的连接保留原目标。
+
+`TestBackportTCPTimeWaitNetnsIntegration` 检查独立网络中的负数拒绝、零值设置
+及宿主配置隔离。上游原始 `TestTCIsolatedRoundTripIntegration` 与
+`TestTCIsolatedListenerPortCollisionIntegration` 直接检查关闭后没有残留的
+TIME_WAIT 套接字，并立即复用相同 TCP 地址和端口。
 
 CI 先构建手机 `Image.gz-dtb`，再用同一源码启动 ARM64 QEMU，在解释器、
 JIT、启用常量混淆的 JIT 三种模式下运行：

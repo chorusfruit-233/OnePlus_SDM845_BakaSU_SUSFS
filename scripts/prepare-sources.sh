@@ -176,6 +176,8 @@ git -C "$kernel_root" apply --check "$patch_root/mihomo-tc-4.9.patch"
 git -C "$kernel_root" apply --whitespace=nowarn "$patch_root/mihomo-tc-4.9.patch"
 git -C "$kernel_root" apply --check "$patch_root/mihomo-netns-cookie-4.9.patch"
 git -C "$kernel_root" apply --whitespace=nowarn "$patch_root/mihomo-netns-cookie-4.9.patch"
+git -C "$kernel_root" apply --check "$patch_root/mihomo-tcp-timewait-4.9.patch"
+git -C "$kernel_root" apply --whitespace=nowarn "$patch_root/mihomo-tcp-timewait-4.9.patch"
 
 # Experimental cgroup v2 freezer; preserve the v1 freezer and WALT.
 git -C "$kernel_root" apply --check "$patch_root/cgroup-v2-freezer-4.9.patch"
@@ -219,6 +221,7 @@ echo "Mihomo eBPF backport: $(sha256sum "$patch_root/mihomo-ebpf-4.9.patch" | cu
 echo "Mihomo cgroup backport: $(sha256sum "$patch_root/mihomo-cgroup-4.9.patch" | cut -c1-12)"
 echo "Mihomo TC backport: $(sha256sum "$patch_root/mihomo-tc-4.9.patch" | cut -c1-12)"
 echo "Mihomo network namespace cookies: $(sha256sum "$patch_root/mihomo-netns-cookie-4.9.patch" | cut -c1-12)"
+echo "Mihomo per-netns TCP TIME_WAIT: $(sha256sum "$patch_root/mihomo-tcp-timewait-4.9.patch" | cut -c1-12)"
 echo "Cgroup v2 freezer: $(sha256sum "$patch_root/cgroup-v2-freezer-4.9.patch" | cut -c1-12)"
 echo "Binder freezer: $(sha256sum "$patch_root/binder-freezer-4.9.patch" | cut -c1-12)"
 echo "Droidspaces systemd backports: $(jq -r .commit "$script_dir/../configs/droidspaces-backports.json")"

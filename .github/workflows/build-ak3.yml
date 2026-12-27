@@ -619,6 +619,7 @@ jobs:
             echo "ebpf_cgroup_patch=$(sha256sum patches/lineage-4.9/mihomo-cgroup-4.9.patch | cut -c1-12)"
             echo "ebpf_tc_patch=$(sha256sum patches/lineage-4.9/mihomo-tc-4.9.patch | cut -c1-12)"
             echo "ebpf_netns_cookie_patch=$(sha256sum patches/lineage-4.9/mihomo-netns-cookie-4.9.patch | cut -c1-12)"
+            echo "ebpf_tcp_timewait_patch=$(sha256sum patches/lineage-4.9/mihomo-tcp-timewait-4.9.patch | cut -c1-12)"
             echo "freezer_scope=experimental-cgroup-v2"
             echo "freezer_patch=$(sha256sum patches/lineage-4.9/cgroup-v2-freezer-4.9.patch | cut -c1-12)"
             echo "freezer_source=linux-$(jq -r .version configs/freezer-test.json)@$(jq -r .commit configs/freezer-test.json)"

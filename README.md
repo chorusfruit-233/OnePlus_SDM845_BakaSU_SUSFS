@@ -20,6 +20,7 @@
 direct lookup 与隔离网络命名空间路径。
 新版 Mihomo 可通过网络命名空间标识区分同一 cgroup 中的连接，
 避免将使用独立网络的容器连接重定向到宿主监听端口。
+隔离 TC 模式还支持单独设置专用网络的 TCP TIME_WAIT 上限，不改变手机主网络的设置。
 范围、源码版本及 QEMU/真机验证方法见
 [Mihomo eBPF 实验说明](docs/mihomo-ebpf-backport.md)。
 
