@@ -359,3 +359,89 @@ func TestBackportCgroupSocketHelper(t *testing.T) {
 		t.Fatalf("recvmsg peer %s, want original %s", restored, want)
 	}
 }
+
+// Linux 4.9 predates CLONE_INTO_CGROUP. Move each child before creating its
+// socket, using the same Mihomo listener and cgroup for both network namespaces.
+func TestBackportCgroupNetnsIntegration(t *testing.T) {
+	requireEBPFIntegration(t, "check network isolation with a shared cgroup")
+	backportTCGuest(t)
+	path, _ := dedicatedHookOwnerCgroup(t, 1420)
+	backend, err := prepareCgroupIntegrationBackend(path, true, true, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer backend.Close()
+	if err := backend.LoadPrograms(9); err != nil {
+		t.Fatal(err)
+	}
+	cookie, err := currentNetnsCookie()
+	if err != nil || cookie == 0 || backend.netnsCookie != cookie {
+		t.Fatalf("namespace filter unavailable: listener=%d program=%d err=%v", cookie, backend.netnsCookie, err)
+	}
+	if err = backend.Attach(); err != nil {
+		t.Fatal(err)
+	}
+	for _, foreign := range []bool{false, true} {
+		cmd := exec.Command(os.Args[0], "-test.run=^TestBackportCgroupNetnsChild$", "-test.v")
+		cmd.Env = append(os.Environ(), "BACKPORT_NETNS_CGROUP="+path,
+			"BACKPORT_NETNS_PARENT="+strconv.FormatUint(cookie, 10), "BACKPORT_NETNS_FOREIGN="+strconv.FormatBool(foreign))
+		if foreign {
+			cmd.SysProcAttr = &syscall.SysProcAttr{Cloneflags: syscall.CLONE_NEWNET}
+		}
+		output, err := cmd.CombinedOutput()
+		if err != nil || !bytes.Contains(output, []byte("--- PASS: TestBackportCgroupNetnsChild")) {
+			t.Fatalf("foreign=%v: %v\n%s", foreign, err, output)
+		}
+	}
+}
+
+func TestBackportCgroupNetnsChild(t *testing.T) {
+	path := os.Getenv("BACKPORT_NETNS_CGROUP")
+	if path == "" {
+		return
+	}
+	backportTCGuest(t)
+	if err := os.WriteFile(filepath.Join(path, "cgroup.procs"), []byte(strconv.Itoa(os.Getpid())), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	parent, err := strconv.ParseUint(os.Getenv("BACKPORT_NETNS_PARENT"), 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreign := os.Getenv("BACKPORT_NETNS_FOREIGN") == "true"
+	if foreign {
+		lo, err := netlink.LinkByName("lo")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = netlink.LinkSetUp(lo); err != nil {
+			t.Fatal(err)
+		}
+		_, dst, _ := net.ParseCIDR(cgroupUIDPolicyTarget.Addr().String() + "/32")
+		if err = netlink.RouteAdd(&netlink.Route{LinkIndex: lo.Attrs().Index, Dst: dst,
+			Table: unix.RT_TABLE_LOCAL, Type: unix.RTN_LOCAL, Scope: netlink.SCOPE_HOST}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fd, err := unix.Socket(unix.AF_INET, unix.SOCK_DGRAM|unix.SOCK_CLOEXEC, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unix.Close(fd)
+	cookie, err := unix.GetsockoptUint64(fd, unix.SOL_SOCKET, unix.SO_NETNS_COOKIE)
+	if err != nil || cookie == 0 || (cookie != parent) != foreign {
+		t.Fatalf("unexpected namespace cookie %d parent=%d foreign=%v: %v", cookie, parent, foreign, err)
+	}
+	if err = unix.Connect(fd, &unix.SockaddrInet4{Port: int(cgroupUIDPolicyTarget.Port()), Addr: cgroupUIDPolicyTarget.Addr().As4()}); err != nil {
+		t.Fatal(err)
+	}
+	peer, err := unix.Getpeername(fd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sa := peer.(*unix.SockaddrInet4)
+	got := netip.AddrPortFrom(netip.AddrFrom4(sa.Addr), uint16(sa.Port))
+	if foreign && got != cgroupUIDPolicyTarget || !foreign && (!got.Addr().IsLoopback() || got.Port() != 9) {
+		t.Fatalf("foreign=%v unexpected UDP peer %s", foreign, got)
+	}
+}

@@ -1,8 +1,8 @@
 {
   "repository": "https://github.com/liuran001/mihomo.git",
-  "commit": "b2e3578838a0b734b354dacf119f5a1619627dbe",
+  "commit": "ad60cfdded6ee470a184c386d20171d82ca8cac5",
   "go": "1.27.5",
-  "scope": "shared-network packet_rewrite, local cgroup socket-address and TC socket_assign with isolated namespaces (direct lookup)",
+  "scope": "shared-network packet_rewrite, namespace-aware cgroup socket-address and TC socket_assign with isolated namespaces (direct lookup)",
   "supplemental_tests": "tests/host/mihomo-cgroup-runtime_test.go",
   "supplemental_tc_tests": "tests/host/mihomo-tc-runtime_test.go"
 }

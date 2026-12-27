@@ -16,11 +16,14 @@ import tempfile
 
 MIHOMO_TESTS = (
     "TestSharedRewriteProgramRoundTripIntegration",
+    "TestSharedNetworkUDPReleaseIsDeferred",
+    "TestSharedRewriteReleaseKeepsFlowReusedBySYNIntegration",
     "TestSharedRewritePolicyIntegration",
     "TestSharedNetworkSetUDPTimeoutReachesTheControlMapIntegration",
     "TestSharedRewriteUDPChecksumDeliveryIntegration",
     "TestBackportCgroupSocketRoundTripIntegration",
     "TestBackportCgroupOwnerSafetyIntegration",
+    "TestBackportCgroupNetnsIntegration",
     "TestCgroupProgramMatrixIntegration",
     "TestCgroupUDPFlowCacheRevalidatesRedirectIntegration",
     "TestCgroupBypassRefreshAndRollbackIntegration",
@@ -31,6 +34,7 @@ MIHOMO_TESTS = (
     "TestBackportTCFailedAssignmentRetainsFlowIntegration",
     "TestBackportTCSocketDeliveryIntegration",
     "TestBackportTCReturnLifetimeIntegration",
+    "TestTCReturnRouteReclaimIntegration",
     "TestTCProgramRunIntegration",
     "TestTCIPv6PathIsolationIntegration",
     "TestTCFragmentPolicyIntegration",
@@ -118,6 +122,11 @@ export GOMAXPROCS=2
 ulimit -l unlimited || exit 1
 failed=0
 /probe.test -test.v -test.run='^TestQEMUNetworkSetup$' || failed=1
+# The TC reclaim fixture timestamps test entries five seconds before now.
+# Let the guest monotonic clock reach that age before starting the suite.
+read -r uptime rest < /proc/uptime || exit 1
+seconds=${{uptime%%.*}}
+if [ "$seconds" -lt 6 ]; then /bin/busybox sleep "$((6 - seconds))" || exit 1; fi
 for mode in {' '.join(args.modes)}; do
     echo "BPF_EXECUTION_MODE=$mode"
     case "$mode" in

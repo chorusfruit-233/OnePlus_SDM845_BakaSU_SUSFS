@@ -61,6 +61,18 @@ func socketAddressProgram(t *testing.T, hook ebpf.AttachType, insns asm.Instruct
 
 func TestCgroupContextValidation(t *testing.T) {
 	requireRoot(t)
+	fd, err := unix.Socket(unix.AF_INET, unix.SOCK_DGRAM|unix.SOCK_CLOEXEC, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unix.Close(fd)
+	cookie, err := unix.GetsockoptUint64(fd, unix.SOL_SOCKET, unix.SO_NETNS_COOKIE)
+	if err != nil || cookie == 0 {
+		t.Fatalf("network namespace cookie = %d, err = %v", cookie, err)
+	}
+	if _, err := unix.GetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_NETNS_COOKIE); !errors.Is(err, unix.EINVAL) {
+		t.Fatalf("short network namespace cookie read: %v", err)
+	}
 	for _, hook := range socketAddressHooks {
 		t.Run(hook.String(), func(t *testing.T) {
 			ipv6 := hook == ebpf.AttachCGroupInet6Connect || hook == ebpf.AttachCGroupUDP6Sendmsg || hook == ebpf.AttachCGroupUDP6Recvmsg
@@ -75,7 +87,11 @@ func TestCgroupContextValidation(t *testing.T) {
 				asm.LoadMem(asm.R2, asm.R1, 36, asm.Word),
 				asm.Mov.Imm(asm.R0, 1), asm.Return()}
 			socketAddressProgram(t, hook, insns)
+			socketAddressProgram(t, hook, asm.Instructions{asm.FnGetNetnsCookie.Call(),
+				asm.Mov.Imm(asm.R1, 0), asm.FnGetNetnsCookie.Call(), asm.Mov.Imm(asm.R0, 1), asm.Return()})
 			for name, bad := range map[string]asm.Instructions{
+				"cookie_noncontext":    {asm.Mov.Imm(asm.R1, 1), asm.FnGetNetnsCookie.Call()},
+				"socket_cookie_null":   {asm.Mov.Imm(asm.R1, 0), asm.FnGetSocketCookie.Call()},
 				"other_address_family": {asm.LoadMem(asm.R2, asm.R1, otherFamily, asm.Word)},
 				"write_family":         {asm.StoreImm(asm.R1, 28, 0, asm.Word)},
 				"write_type":           {asm.StoreImm(asm.R1, 32, 0, asm.Word)},

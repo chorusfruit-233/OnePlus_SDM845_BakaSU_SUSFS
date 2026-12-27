@@ -1,7 +1,7 @@
 # Hybrid Mount regression fixtures
 
-Imported from [Hybrid-Mount/meta-hybrid_mount](https://github.com/Hybrid-Mount/meta-hybrid_mount/tree/b0fa65581aff1d4a49a11d0f0e66c69ade7e6fca/tests/kernel)
-at `b0fa65581aff1d4a49a11d0f0e66c69ade7e6fca`. Each file retains its upstream
+Imported from [Hybrid-Mount/meta-hybrid_mount](https://github.com/Hybrid-Mount/meta-hybrid_mount/tree/174d3fe032573c73bbb3b85139edd3807e449884/tests/kernel)
+at `174d3fe032573c73bbb3b85139edd3807e449884`. Each file retains its upstream
 license. Python paths are adapted for this repository and the prepared 4.9 source;
 the xattr fixture also models the equivalent 4.9 `IS_RDONLY(inode)` API.
 

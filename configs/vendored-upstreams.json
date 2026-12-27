@@ -3,11 +3,11 @@
     "version": "v2.4.0",
     "repo": "https://gitlab.com/simonpunk/susfs4ksu.git",
     "ref": "gki-android14-6.1",
-    "commit": "a660a45bb3c41394d62a91b505e003f0ee6c59f5",
+    "commit": "7489a211543e2a2b22f95d3c2f971ba642ecbe31",
     "port_repo": "https://github.com/JackA1ltman/NonGKI_Kernel_Build_2nd.git",
     "port_ref": "mainline",
-    "port_commit": "9cf4a5cf8598f4ed0cb4ecf3513702eaf0d32a4b",
-    "core_commit": "a660a45bb3c41394d62a91b505e003f0ee6c59f5",
+    "port_commit": "fc762760776a3e08e8a417d683acb0cbc9ce862f",
+    "core_commit": "7489a211543e2a2b22f95d3c2f971ba642ecbe31",
     "selinux_integration": "BakaSU NonGKI automatic hooks; LineageOS 4.9 adaptation",
     "bakasu_patch_base": "fa2d5e6d9b12ad1afea5e3c36463aca3ef6b42cd",
     "bakasu_reviewed_files": {
@@ -17,7 +17,7 @@
       "kernel/selinux/selinux.c": "575ad7bf78541e257bc32148e0b9ffa6a32f6b73ecf10722ead15d227cee8e3f",
       "kernel/runtime/ksud_integration.c": "9f0db235eb096eb8815d603b98a6ea0cfce1f4b3a2878bc4bdf904b656d121d1",
       "kernel/core/init.c": "802150e0e2313c94e0da45cb2950a77cac2ed0f4408d12386a84dfecd01804aa",
-      "kernel/tools/kernel_compat.mk": "afaffd3ea7070d5a49c6aa8edeafa40d72ab62ca370742d3a68c886e84813e24",
+      "kernel/tools/kernel_compat.mk": "1b0acab196dc1bee3a844d44d815d388e6fc0e9333b483c84b92a74a28bc296e",
       "kernel/compat/kernel_compat.h": "21194acd386aab232ec9fd9361347ba2329f4d81c07f12ecd2576847afe41e7f",
       "kernel/tools/susfs_compat.mk": "77b42e0bf26d7c1a79de13be8e898a50bbd23af94e83b5ba76dc395eef17e212",
       "kernel/Kbuild": "9c58d23b1e69d5bdd63e387fbe99e11888cc33f840660179a04a287293720f60",
@@ -46,7 +46,7 @@
       "kernel/manager/throne_tracker.c": "115fc7287ddcc99c7cfe7a4bd6e537b0106b7276d7a0b72edcacb1bda3f7a007",
       "kernel/infra/btf_parser.c": "cc81049786568bd9adad4b8428d4f13165433e277a555863e4c837efaff5cac2",
       "kernel/infra/btf_parser.h": "56efa2dce3f33d650745ec172927f6b2275a5b0085283a80227d9e66be10d3b5",
-      "kernel/infra/file_wrapper.c": "53bc6467d54500bfb04018cde7f75a209ce546a18f57316ff13a16247aab9e50",
+      "kernel/infra/file_wrapper.c": "03cf22b83e1d87e0c4a567c833243477a985e698373a9e231bfe77700dc24303",
       "kernel/selinux/inode.c": "3c21322eec68658e63e62768658a989850494c2877c6544f0a50a5378684faf4",
       "kernel/selinux/selinux.h": "3ba288fe872a080492e1a108c08790f80f5176127a8ba512bc51090bdfb44387",
       "kernel/Kconfig": "5d2cd2c02d7de4b57f16eb08c998f790b03a7ee321a1ab5e31b46f0649ac8e4d",
@@ -72,7 +72,7 @@
       "kernel/manager/manager.c": "b22a6ec5ef486eb10caca4bc80630762028a9a68603b4ff5c6a81b57a0c122bf",
       "kernel/manager/pkg_observer.c": "625ca7cfff9d4b1ebeba9598a37cdb5eeef66bc751865679cdf666c0cb2548ee"
     },
-    "bakasu_reviewed_commit": "fa2d5e6d9b12ad1afea5e3c36463aca3ef6b42cd",
+    "bakasu_reviewed_commit": "591cb52819a0c2fb5f4e3d1cf239eba5a201a842",
     "local_adaptations": [
       "Linux 4.9 offset-based kernel_read and bounded short-read handling for packages.list",
       "Keep configuration-generation checks, transactional errors and NULL-safe RCU retirement",
@@ -91,10 +91,10 @@
     "version": "hm1",
     "repo": "https://github.com/Hybrid-Mount/meta-hybrid_mount.git",
     "ref": "dev",
-    "commit": "f98a2dc305459d0b5ebdf25c228ccf731e337cf0",
+    "commit": "174d3fe032573c73bbb3b85139edd3807e449884",
     "source_path": "module/vfs/src",
     "license": "GPL-2.0-only",
-    "source_tree": "1c5e37637e6738c8b68763d77619c150afaf28f0"
+    "source_tree": "c6b821bb77d58f71bc4fed20d0f5354403e2cd0d"
   },
   "rekernel": {
     "repo": "https://github.com/Sakion-Team/Re-Kernel.git",
@@ -106,7 +106,7 @@
   },
   "linux_firmware": {
     "repo": "https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git",
-    "commit": "8ac1360fee2a2144c9ece5a629fc868562ac5985",
+    "commit": "6569e83cfaab540272bc7ae4a28957a00e9f8d1a",
     "files": {
       "htc_9271.fw": "b5c123f9a8f2b0388eddd630860c100b4fe889ccdb4fcf24bc88b0fe2df3e59e",
       "rt2870.bin": "251b8918391eac6415d60dca239e415aad0177e885376f2a17782e64fcbbe317",

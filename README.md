@@ -18,6 +18,8 @@
 主分支 `main` 已合入 Mihomo 热点下联 `packet_rewrite`
 和本机 cgroup socket-address 的 BPF 回移，以及 TC `socket_assign` 的
 direct lookup 与隔离网络命名空间路径。
+新版 Mihomo 可通过网络命名空间标识区分同一 cgroup 中的连接，
+避免将使用独立网络的容器连接重定向到宿主监听端口。
 范围、源码版本及 QEMU/真机验证方法见
 [Mihomo eBPF 实验说明](docs/mihomo-ebpf-backport.md)。
 
@@ -55,7 +57,7 @@ ramdisk、内核模块或 vendor 接口差异而不兼容。不要在未备份�
 ### BakaSU 与 SUSFS
 
 - BakaSU 默认跟踪 `main`，每次构建先解析并记录实际提交。
-  已核对至 `fa2d5e6d9b12`，覆盖 UID 策略快照、变更通知和 preinit 链接规则。
+  已核对至 `591cb52819a0`，本次复核了匿名 inode 处理和旧内核接口探测。
   上游改动已审阅的文件时，构建会要求重新核对。
 - 已审查 `main @ 896e8981` 的 32 位用户空间兼容更新：保留 SUSFS inline hooks，
   使用上游系统调用号生成器。CI 同时检查
@@ -77,7 +79,7 @@ ramdisk、内核模块或 vendor 接口差异而不兼容。不要在未备份�
 - SUSFS **v2.4.0** 以自包含补丁形式 vendored（`patches/lineage-4.9/susfs-4.9.patch`，
   基于 [JackA1ltman/NonGKI_Kernel_Build_2nd](https://github.com/JackA1ltman/NonGKI_Kernel_Build_2nd)
   的 `susfs_patch_to_4.9.patch` 移植，已核对官方
-  `gki-android14-6.1 @ a660a45bb3c4` 与 4.9 移植 `9cf4a5cf8598`）。
+  `gki-android14-6.1 @ 7489a211543e` 与 4.9 移植 `fc762760776a`）。
   同步 fsnotify 字段命名和 proc readlink 短缓冲区处理，沿用 4.9 的 kallsyms 构建流程。
   新增路径 UID 允许列表，并保留应用 UID 优先级过滤、四个 priority/ioprio 系统调用钩子，以及
   `clone_mnt()` 的 unshared mount ID 标记修复；版本号仍为官方 v2.4.0。
@@ -129,7 +131,7 @@ CI 在编译前执行 `tests/host/test-selinux-cleanup.py`，从已准备的 Bak
 [`tests/device/README.md`](tests/device/README.md)。测试不修改 SELinux 策略，也不
 将未覆盖的接口或统计结果自动宣称为修复成功。
 
-本次全部上游核对结果及适配边界见 [2026-12-20 更新记录](docs/upstream-update-20261220.md)。
+本次全部上游核对结果及适配边界见 [2026-12-27 更新记录](docs/upstream-update-20261227.md)。
 
 ### lineage_hide（内建）
 
@@ -147,8 +149,9 @@ CI 在编译前执行 `tests/host/test-selinux-cleanup.py`，从已准备的 Bak
 ### Hybrid Mount VFS（内建）
 
 - [Hybrid-Mount/meta-hybrid_mount](https://github.com/Hybrid-Mount/meta-hybrid_mount)
-  的内建 VFS 驱动已核对到 `dev @ f98a2dc30545`，驱动源码与 `b0fa65581aff` 相同，以自包含补丁
-  `patches/lineage-4.9/hybridmount-4.9.patch` vendored；同步 backing 权限、noexec/nodev、只读句柄缓存和原生目录隔离；
+  的内建 VFS 驱动已核对到 `dev @ 174d3fe03257`。补丁位于
+  `patches/lineage-4.9/hybridmount-4.9.patch`。本次同步路径校验、目录遍历和定位、
+  写入及截断后的大小刷新、错误返回和链接操作修复。保留本地控制请求副本保护。
 - 同步 inode/RCU 引用、规则替换缓存、按 UID 区分的同名子项、父目录转换、
   seqcount 写侧与分配失败回滚修复；内建 ext4 export encoder 防护覆盖
   fabricated inode 的 inotify fdinfo 路径。协议仍为 `hm1`；
@@ -230,7 +233,7 @@ CI 在编译前执行 `tests/host/test-selinux-cleanup.py`，从已准备的 Bak
 - CAKE 更新到 `dtaht/sch_cake @ 53ff94d4b580`，同步现代 netlink 参数/统计
   接口及旧内核兼容层，包含 TCP options 解析越界修复；保留 FQ、FQ_CODEL 与 PIE；
 - TTL/HL target、IPSet、IPv6 NAT；
-- 对照 Droidspaces **v7.6.0** 和主线要求（`0595f961392f`）启用
+- 对照 Droidspaces **v7.6.0** 和主线要求（`c071f8ade1d6`）启用
   namespaces、cgroups、seccomp、veth、bridge、IPv4/IPv6 NAT、macvlan、
   overlayfs、TMPFS XATTR/POSIX ACL、CPU 使用统计、内存和进程数限额；
 - 补齐 macvlan 与 UFW/Fail2Ban 使用的 `xt_recent`；4.9 的 netfilter 旧配置名
@@ -351,7 +354,7 @@ SUSFS 补丁的哈希）和所有上游 commit 共同组成 build key：
 | Kernel | [LineageOS/android_kernel_oneplus_sdm845](https://github.com/LineageOS/android_kernel_oneplus_sdm845) | 固定基线 commit |
 | BakaSU | [Baka-SU/BakaSU](https://github.com/Baka-SU/BakaSU) | 默认跟踪 `main`，校验配套实现 |
 | SUSFS v2.4.0 | 自包含补丁（源自 [JackA1ltman/NonGKI_Kernel_Build_2nd](https://github.com/JackA1ltman/NonGKI_Kernel_Build_2nd)） | vendored，随仓库版本变化 |
-| Hybrid Mount VFS | [Hybrid-Mount/meta-hybrid_mount](https://github.com/Hybrid-Mount/meta-hybrid_mount)（dev 分支） | vendored，核对到 `f98a2dc30545`，内建 hm1 provider |
+| Hybrid Mount VFS | [Hybrid-Mount/meta-hybrid_mount](https://github.com/Hybrid-Mount/meta-hybrid_mount)（dev 分支） | vendored，核对到 `174d3fe03257`，内建 hm1 provider |
 | RTL8812AU/8821AU/8814AU | [aircrack-ng/rtl8812au](https://github.com/aircrack-ng/rtl8812au) | 默认跟踪 `v5.6.4.2`（构建时克隆 + 适配补丁） |
 | CAKE | [dtaht/sch_cake](https://github.com/dtaht/sch_cake) | 固定最新 `53ff94d4b580`，同步 4.9 兼容层和 UAPI |
 | BBRv3 patches | [WildKernels/kernel_patches](https://github.com/WildKernels/kernel_patches) | 稀疏拉取 `common/bbrv3` |

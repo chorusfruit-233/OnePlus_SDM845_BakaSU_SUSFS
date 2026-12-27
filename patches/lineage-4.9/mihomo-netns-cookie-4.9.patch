@@ -1,0 +1,135 @@
+From: OnePlus SDM845 kernel builder
+Subject: [PATCH] net: expose the socket network namespace cookie to Mihomo
+
+Backport the Linux v5.15 SO_NETNS_COOKIE and cgroup/sock_addr
+bpf_get_netns_cookie ABI (GPL-2.0). See net/core/{net_namespace,sock,filter}.c,
+include/net/net_namespace.h and kernel/bpf/verifier.c at that tag.
+
+Use a single atomic increment on namespace creation instead of importing
+per-CPU cookie batching. Append the field to preserve existing member offsets.
+The legacy BPF UAPI already reserves the helper ID. Only sock_addr programs
+get this helper, with the original NULL -> initial namespace semantics.
+
+diff --git a/include/linux/bpf.h b/include/linux/bpf.h
+index 876261ffd..8fd13b961 100644
+--- a/include/linux/bpf.h
++++ b/include/linux/bpf.h
+@@ -163,6 +163,7 @@ enum bpf_arg_type {
+ 	ARG_PTR_TO_SOCK_COMMON, /* referenced full, timewait or request socket */
+ 	ARG_PTR_TO_CTX,		/* pointer to context */
+ 	ARG_ANYTHING,		/* any (initialized) argument is ok */
++	ARG_PTR_TO_CTX_OR_NULL,	/* context or a known zero scalar */
+ };
+ 
+ /* type of values returned from helper functions */
+diff --git a/include/net/net_namespace.h b/include/net/net_namespace.h
+index 0cdafe393..b0769f385 100644
+--- a/include/net/net_namespace.h
++++ b/include/net/net_namespace.h
+@@ -145,6 +145,7 @@ struct net {
+ #endif
+ 	struct sock		*diag_nlsk;
+ 	atomic_t		fnhe_genid;
++	u64			net_cookie; /* immutable after setup_net() */
+ };
+ 
+ #include <linux/seq_file_net.h>
+diff --git a/include/uapi/asm-generic/socket.h b/include/uapi/asm-generic/socket.h
+index 98fd292a5..a526432a6 100644
+--- a/include/uapi/asm-generic/socket.h
++++ b/include/uapi/asm-generic/socket.h
+@@ -98,4 +98,6 @@
+ 
+ #define SO_COOKIE		57
+ 
++#define SO_NETNS_COOKIE		71
++
+ #endif /* __ASM_GENERIC_SOCKET_H */
+diff --git a/kernel/bpf/verifier.c b/kernel/bpf/verifier.c
+index 6556929aa..6e892cdc4 100644
+--- a/kernel/bpf/verifier.c
++++ b/kernel/bpf/verifier.c
+@@ -2131,7 +2131,10 @@ static int check_func_arg(struct bpf_verifier_env *env, u32 regno,
+ 		expected_type = CONST_PTR_TO_MAP;
+ 		if (type != expected_type)
+ 			goto err_type;
+-	} else if (arg_type == ARG_PTR_TO_CTX) {
++	} else if (arg_type == ARG_PTR_TO_CTX ||
++		   arg_type == ARG_PTR_TO_CTX_OR_NULL) {
++		if (arg_type == ARG_PTR_TO_CTX_OR_NULL && register_is_null(reg))
++			return 0;
+ 		expected_type = PTR_TO_CTX;
+ 		if (type != expected_type)
+ 			goto err_type;
+diff --git a/net/core/filter.c b/net/core/filter.c
+index 716af3a00..f4b0141f5 100644
+--- a/net/core/filter.c
++++ b/net/core/filter.c
+@@ -3736,6 +3736,20 @@ static const struct bpf_func_proto bpf_get_socket_cookie_sock_addr_proto = {
+ 	.arg1_type	= ARG_PTR_TO_CTX,
+ };
+ 
++BPF_CALL_1(bpf_get_netns_cookie_sock_addr, struct bpf_sock_addr_kern *, ctx)
++{
++	const struct net *net = ctx && ctx->sk ? sock_net(ctx->sk) : &init_net;
++
++	return net->net_cookie;
++}
++
++static const struct bpf_func_proto bpf_get_netns_cookie_sock_addr_proto = {
++	.func		= bpf_get_netns_cookie_sock_addr,
++	.gpl_only	= false,
++	.ret_type	= RET_INTEGER,
++	.arg1_type	= ARG_PTR_TO_CTX_OR_NULL,
++};
++
+ static const struct bpf_func_proto *
+ sock_addr_func_proto(enum bpf_func_id func_id, const struct bpf_prog *prog)
+ {
+@@ -3752,6 +3766,8 @@ sock_addr_func_proto(enum bpf_func_id func_id, const struct bpf_prog *prog)
+ 		return &bpf_get_current_pid_tgid_proto;
+ 	case BPF_FUNC_get_socket_cookie:
+ 		return &bpf_get_socket_cookie_sock_addr_proto;
++	case BPF_FUNC_get_netns_cookie:
++		return &bpf_get_netns_cookie_sock_addr_proto;
+ 	case BPF_FUNC_ktime_get_ns:
+ 		return &bpf_ktime_get_ns_proto;
+ 	case BPF_FUNC_get_prandom_u32:
+diff --git a/net/core/net_namespace.c b/net/core/net_namespace.c
+index 48854eae2..b15dab348 100644
+--- a/net/core/net_namespace.c
++++ b/net/core/net_namespace.c
+@@ -38,6 +38,7 @@ struct net init_net = {
+ EXPORT_SYMBOL(init_net);
+ 
+ static bool init_net_initialized;
++static atomic64_t net_cookie_gen = ATOMIC64_INIT(0);
+ 
+ #define INITIAL_NET_GEN_PTRS	13 /* +1 for len +2 for rcu_head */
+ 
+@@ -285,6 +286,7 @@ static __net_init int setup_net(struct net *net, struct user_namespace *user_ns)
+ 	atomic_set(&net->count, 1);
+ 	atomic_set(&net->passive, 1);
+ 	get_random_bytes(&net->hash_mix, sizeof(u32));
++	net->net_cookie = atomic64_inc_return(&net_cookie_gen);
+ 	net->dev_base_seq = 1;
+ 	net->user_ns = user_ns;
+ 	idr_init(&net->netns_ids);
+diff --git a/net/core/sock.c b/net/core/sock.c
+index 3c540268c..81d6fb52d 100644
+--- a/net/core/sock.c
++++ b/net/core/sock.c
+@@ -1347,6 +1347,13 @@ int sock_getsockopt(struct socket *sock, int level, int optname,
+ 			return -EINVAL;
+ 		v.val64 = sock_gen_cookie(sk);
+ 		break;
++
++	case SO_NETNS_COOKIE:
++		lv = sizeof(u64);
++		if (len != lv)
++			return -EINVAL;
++		v.val64 = sock_net(sk)->net_cookie;
++		break;
+ 	default:
+ 		/* We implement the SO_SNDLOWAT etc to not be settable
+ 		 * (1003.1g 7).

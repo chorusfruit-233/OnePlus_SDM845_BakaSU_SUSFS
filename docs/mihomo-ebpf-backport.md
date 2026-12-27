@@ -77,16 +77,29 @@ reuseport、devmap、AF_XDP、cgroup storage、map-in-map 和 ring buffer 等类
 ARM64 LSE atomics 配置沿用手机原值。Qualcomm audio 的 Kbuild 增加平台条件，
 使同一源码可编译 ARM64 virt 测试内核；SDM845 仍编译原有音频驱动。
 
+## 同一 cgroup 中的网络命名空间
+
+`patches/lineage-4.9/mihomo-netns-cookie-4.9.patch` 参考 Linux v5.15，
+提供 `SO_NETNS_COOKIE` 和 cgroup/sock_addr 程序使用的 `bpf_get_netns_cookie`。
+每个网络命名空间在创建时获得一个非零的 64 位标识。Mihomo 可以比较监听器和
+目标套接字的标识，跳过其他网络命名空间的连接。与宿主共享网络命名空间的
+容器具有相同标识，仍受宿主规则影响。
+
 ## 可重复验证
 
 测试对象固定为 [liuran001/mihomo](https://github.com/liuran001/mihomo)
-`b2e3578838a0b734b354dacf119f5a1619627dbe`，版本信息在
+`ad60cfdded6ee470a184c386d20171d82ca8cac5`，版本信息在
 `configs/mihomo-ebpf-test.json`。测试直接编译并执行该提交的上游集成用例，
 不修改 Mihomo 程序来绕过校验器。测试包使用相同版本的 Cilium eBPF 库。
 构建脚本通过 Go overlay 加入本仓库 `tests/host/mihomo-cgroup-runtime_test.go`
 和 `tests/host/mihomo-tc-runtime_test.go`，补充跨进程的真实 socket 收发测试，
 不改动上游源码、BPF 对象或已有用例。另直接编译上游 `listener/sing_ebpf`
 集成测试，覆盖实际 TC 运行时的隔离命名空间和回程。
+
+上游的跨命名空间用例依赖 4.9 缺少的 `CLONE_INTO_CGROUP`。
+补充用例 `TestBackportCgroupNetnsIntegration` 让两个子进程各自在创建套接字前
+写入同一 `cgroup.procs`，其中一个子进程使用独立网络。通过真实 Mihomo
+程序检查 UDP 对端地址，确认宿主连接被重定向、独立网络中的连接保留原目标。
 
 CI 先构建手机 `Image.gz-dtb`，再用同一源码启动 ARM64 QEMU，在解释器、
 JIT、启用常量混淆的 JIT 三种模式下运行：
@@ -110,7 +123,8 @@ JIT、启用常量混淆的 JIT 三种模式下运行：
   保留流状态、有界标量栈保存/部分覆写，以及 `skb_change_head` 参数和输出；
 - veth 上原始 TCP SYN/SYNACK/ACK、双向数据和 FIN，覆盖共享/本机 delivery
   入口的 IPv4/IPv6；UDP 收包检查完整负载和未改写的原目标地址、端口；
-- Mihomo 原始隔离 TC 对象、共享策略、IPv6 分流、分片、策略表与代次维护；
+- Mihomo 原始隔离 TC 对象、共享策略、IPv6 分流、分片、策略表与代次维护，
+  包括 UDP 延迟释放、SYN 复用已有流和 TC 回程路由回收测试；
 - Mihomo 原始隔离命名空间端到端用例，包含 TCP/UDP、L2/原始 IP、本机/共享
   路径、监听端口冲突、UDP 分片回复，以及基础设施损坏后的修复。
 
