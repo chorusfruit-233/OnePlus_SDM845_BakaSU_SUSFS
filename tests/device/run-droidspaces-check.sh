@@ -3,7 +3,7 @@
 set -eu
 
 if [ "$#" -gt 1 ]; then
-    echo "usage: $0 [path-to-droidspaces-v7-backend]" >&2
+    echo "usage: $0 [path-to-droidspaces-backend]" >&2
     exit 2
 fi
 if [ "$(id -u)" -ne 0 ]; then

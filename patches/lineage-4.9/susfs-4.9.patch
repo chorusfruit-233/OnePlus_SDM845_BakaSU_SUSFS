@@ -1,9 +1,9 @@
-SUSFS v2.4.0 self-contained LineageOS 4.9 port, synchronized 2026-12-20
+SUSFS v2.4.0 self-contained LineageOS 4.9 port, synchronized 2027-01-02
 
-Official: https://gitlab.com/simonpunk/susfs4ksu.git gki-android14-6.1 @ a660a45bb3c41394d62a91b505e003f0ee6c59f5
-Core update: a660a45bb3c41394d62a91b505e003f0ee6c59f5 (fsnotify naming and proc readlink bounds).
-4.9 hooks: https://github.com/JackA1ltman/NonGKI_Kernel_Build_2nd.git mainline @ 9cf4a5cf8598f4ed0cb4ecf3513702eaf0d32a4b
-BakaSU automatic SELinux integration: fa2d5e6d9b12ad1afea5e3c36463aca3ef6b42cd,
+Official: https://gitlab.com/simonpunk/susfs4ksu.git gki-android14-6.1 @ 69fe0a8d6ada8ee7dbdbad40fa465a11368bdfb9
+Core update: 69fe0a8d6ada8ee7dbdbad40fa465a11368bdfb9 (4.9 process eligibility checks and initialization cleanup).
+4.9 hooks: https://github.com/JackA1ltman/NonGKI_Kernel_Build_2nd.git mainline @ 81a59e93d3143abbdc60c74d124bb32e20240d00
+BakaSU automatic SELinux integration: fb554f32da6171611ef8f99350a593e752d17979,
 adapted separately; GKI manual selinux_state hooks are not used on this 4.9 tree.
 
 Retains non-GKI inode i_state storage, fsnotify ABI, LineageOS proc layouts,
@@ -2057,10 +2057,10 @@ index 206b576..b99a183 100644
  		return -ENOMEM;
 diff --git a/fs/susfs.c b/fs/susfs.c
 new file mode 100644
-index 0000000..07bbbf3
+index 0000000..649f697
 --- /dev/null
 +++ b/fs/susfs.c
-@@ -0,0 +1,2681 @@
+@@ -0,0 +1,2687 @@
 +#include <linux/version.h>
 +#include <linux/cred.h>
 +#include <linux/fs.h>
@@ -2085,6 +2085,7 @@ index 0000000..07bbbf3
 +#include <linux/jump_label.h>
 +#include <linux/version.h> // We need check kernel version.
 +#include <linux/security.h>
++#include <linux/seccomp.h>
 +#include <linux/bitmap.h>
 +#include <linux/limits.h>
 +#include <linux/rcupdate.h>
@@ -2500,9 +2501,14 @@ index 0000000..07bbbf3
 +	struct fuse_inode *fi = NULL;
 +	bool hide_sdcardfs = false;
 +
-+	if (uid < 10000) {
++	if (uid < 10000)
 +		return false;
-+	}
++
++#ifdef CONFIG_SECCOMP
++	/* Match the 4.9 port. This reads the mode, it never changes it. */
++	if (!seccomp_mode(&current->seccomp))
++		return false;
++#endif
 +
 +	if (!inode->i_mapping) {
 +		SUSFS_LOGE("inode->i_mapping is NULL\n");
@@ -4733,7 +4739,7 @@ index 0000000..07bbbf3
 +}
 +
 +/* susfs_init */
-+void susfs_init(void) {\
++void susfs_init(void) {
 +	SUSFS_LOGI("Initializing susfs_extra_works\n");
 +	INIT_WORK(&susfs_extra_works, susfs_run_extra_works);
 +	SUSFS_LOGI("susfs is initialized! version: " SUSFS_VERSION " \n");

@@ -1,5 +1,5 @@
 # BakaSU Linux 4.9 adaptation.
-# Base: fa2d5e6d9b12ad1afea5e3c36463aca3ef6b42cd.
+# Base: fb554f32da6171611ef8f99350a593e752d17979.
 # Applies to the reviewed Lineage ARM64 SUSFS inline/automatic SELinux port.
 
 diff --git a/kernel/feature/selinux_hide/selinux_hide.c b/kernel/feature/selinux_hide/selinux_hide.c
@@ -157,10 +157,10 @@ index aa901971..09bdfd54 100644
      extern struct page *selinux_status_page;
  #endif
 diff --git a/kernel/feature/selinux_hide/selinux_hide_auto.c b/kernel/feature/selinux_hide/selinux_hide_auto.c
-index 5ee0c697..bcc23b2a 100644
+index df66ec6f..520cba98 100644
 --- a/kernel/feature/selinux_hide/selinux_hide_auto.c
 +++ b/kernel/feature/selinux_hide/selinux_hide_auto.c
-@@ -81,55 +81,17 @@ static void (*audit_log_n_untrustedstring_fn)(struct audit_buffer *ab, const cha
+@@ -92,51 +92,17 @@ static void (*audit_log_n_untrustedstring_fn)(struct audit_buffer *ab, const cha
                                                  struct context *tcontext, u16 tclass, struct av_decision *avd,
                                                  struct extended_perms *xperms) = NULL;
  #else
@@ -181,9 +181,7 @@ index 5ee0c697..bcc23b2a 100644
 -                                                    struct context *tcontext, u16 tclass, struct av_decision *avd,
 -                                                    struct extended_perms *xperms)
 -        {
--            if (legacy_context_struct_compute_av_fn) {
--                legacy_context_struct_compute_av_fn(scontext, tcontext, tclass, avd, xperms);
--            }
+-            ksu_context_struct_compute_av_fallback(policydb, scontext, tcontext, tclass, avd, xperms);
 -        }
 -    #else
 -        struct extended_perms {
@@ -196,9 +194,7 @@ index 5ee0c697..bcc23b2a 100644
 -                                                    struct context *tcontext, u16 tclass, struct av_decision *avd,
 -                                                    struct extended_perms *xperms)
 -        {
--            if (legacy_security_dump_masked_av_fn) {
--                legacy_security_dump_masked_av_fn(scontext, tcontext, tclass, avd);
--            }
+-            ksu_context_struct_compute_av_fallback(policydb, scontext, tcontext, tclass, avd, xperms);
 -        }
 -    #endif
 -    static void ksu_security_dump_masked_av(struct policydb *policydb, struct context *scontext, struct context *tcontext,
@@ -224,7 +220,7 @@ index 5ee0c697..bcc23b2a 100644
  #endif
  // clang-format on
  
-@@ -366,6 +328,10 @@ int __nocfi ksu_handle_selinux_setprocattr(const char *name, void *value, size_t
+@@ -406,6 +372,10 @@ int __nocfi ksu_handle_selinux_setprocattr(const char *name, void *value, size_t
  int __nocfi ksu_handle_selinux_setprocattr(struct task_struct *p, char *name, void *value, size_t size)
  #endif
  {
@@ -235,20 +231,20 @@ index 5ee0c697..bcc23b2a 100644
      if (likely(ksu_get_uid_t(current_uid()) < 10000)) {
          goto call_orig;
      }
-@@ -626,10 +592,10 @@ static int my_sel_open_handle_status(struct inode *inode, struct file *filp)
+@@ -873,10 +843,10 @@ static int hook_selinux_write(write_op_fn *slot, write_op_fn *orig, write_op_fn
      return ret;
  }
  
 -static void hook_selinux_status_open()
 +static int hook_selinux_status_open()
  {
-     if (orig_sel_open_handle_status)
+     if (sel_open_handle_status_slot && *sel_open_handle_status_slot == my_sel_open_handle_status)
 -        return;
 +        return 0;
      if (!sel_open_handle_status_slot) {
  #ifdef CONFIG_KALLSYMS_ALL
          struct file_operations *ops = (struct file_operations *)find_kernel_symbol_exact("sel_handle_status_ops");
-@@ -639,7 +605,7 @@ static void hook_selinux_status_open()
+@@ -886,7 +856,7 @@ static void hook_selinux_status_open()
  #endif
          if (!ops) {
              pr_err("selinux_hide: sel_handle_status_ops not found, fake status will not work\n");
@@ -257,15 +253,15 @@ index 5ee0c697..bcc23b2a 100644
          }
          sel_open_handle_status_slot = &ops->open;
      }
-@@ -651,6 +617,7 @@ static void hook_selinux_status_open()
-         sel_open_handle_status_slot = NULL;
-         orig_sel_open_handle_status = NULL;
+@@ -901,6 +871,7 @@ static void hook_selinux_status_open()
+         if (saved_orig)
+             WRITE_ONCE(orig_sel_open_handle_status, NULL);
      }
 +    return ret;
  }
  
  #if LINUX_VERSION_CODE < KERNEL_VERSION(4, 2, 0) && !defined(KSU_COMPAT_HAS_LIST_OF_LSM_HOOKS)
-@@ -658,49 +625,60 @@ extern int ksu_unregister_setprocattr_lsm_hook(void *data);
+@@ -908,21 +879,27 @@ extern int ksu_unregister_setprocattr_lsm_hook(void *data);
  extern int ksu_unregister_setxattr_lsm_hook(void *data);
  #endif
  
@@ -273,13 +269,11 @@ index 5ee0c697..bcc23b2a 100644
 +static int ksu_selinux_hide_unhook(void)
  {
 -    int ret;
--    if (orig_context_write) {
 +    int ret, error = 0;
-+    /* A callback already in flight may still call through its original. */
-+    if (context_write) {
+     // Keep originals for callbacks already dispatched or left installed after a failed restore
+     if (context_write && *context_write == my_write_context) {
          ret =
              ksu_patch_text(context_write, &orig_context_write, sizeof(orig_context_write), KSU_PATCH_TEXT_FLUSH_DCACHE);
--        orig_context_write = NULL;
          if (ret) {
              pr_err("selinux_hide: exit: patch_text context_write err: %d\n", ret);
 +            error = ret;
@@ -287,15 +281,29 @@ index 5ee0c697..bcc23b2a 100644
 +            context_write = NULL;
          }
      }
--    if (orig_access_write) {
-+    if (access_write) {
+     if (access_write && *access_write == my_write_access) {
          ret = ksu_patch_text(access_write, &orig_access_write, sizeof(orig_access_write), KSU_PATCH_TEXT_FLUSH_DCACHE);
--        orig_access_write = NULL;
          if (ret) {
              pr_err("selinux_hide: exit: patch_text access_write err: %d\n", ret);
 +            error = ret;
 +        } else {
 +            access_write = NULL;
+         }
+     }
+ #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 6, 0) || defined(KSU_COMPAT_HAS_SIDTAB_HASH_STATS)
+@@ -934,6 +911,7 @@ static void ksu_selinux_hide_unhook()
+             ksu_patch_text(sel_read_sidtab_hash_stats_slot, &orig_read, sizeof(orig_read), KSU_PATCH_TEXT_FLUSH_DCACHE);
+         if (ret) {
+             pr_err("selinux_hide: exit: patch_text sel_read_sidtab_hash_stats err: %d\n", ret);
++            error = ret;
+         }
+     }
+ #endif
+@@ -942,33 +920,40 @@ static void ksu_selinux_hide_unhook()
+                              sizeof(orig_sel_open_handle_status), KSU_PATCH_TEXT_FLUSH_DCACHE);
+         if (ret) {
+             pr_err("selinux_hide: exit: patch_text sel_open_handle_status err: %d\n", ret);
++            error = ret;
          }
      }
  #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
@@ -336,7 +344,7 @@ index 5ee0c697..bcc23b2a 100644
  }
  
  #if LINUX_VERSION_CODE < KERNEL_VERSION(4, 2, 0) && !defined(KSU_COMPAT_HAS_LIST_OF_LSM_HOOKS)
-@@ -723,22 +701,13 @@ static int ksu_selinux_hide_hook(void)
+@@ -991,22 +976,13 @@ static int ksu_selinux_hide_hook(void)
          if (!context_struct_compute_av_fn) {
              pr_warn("context_struct_compute_av not found!\n");
          }
@@ -360,7 +368,7 @@ index 5ee0c697..bcc23b2a 100644
          }
      #endif
  #else
-@@ -758,27 +727,6 @@ static int ksu_selinux_hide_hook(void)
+@@ -1026,27 +1002,6 @@ static int ksu_selinux_hide_hook(void)
          if (!context_struct_compute_av_fn) {
              pr_warn("context_struct_compute_av not found!\n");
          }
@@ -388,7 +396,7 @@ index 5ee0c697..bcc23b2a 100644
      #endif
  
      #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 10, 0) && !defined(KSU_COMPAT_USE_SELINUX_STATE)
-@@ -887,6 +835,15 @@ static int ksu_selinux_hide_hook(void)
+@@ -1184,6 +1139,15 @@ static int ksu_selinux_hide_hook(void)
      }
  #elif LINUX_VERSION_CODE >= KERNEL_VERSION(4, 2, 0) || defined(KSU_COMPAT_HAS_LIST_OF_LSM_HOOKS)
      struct security_hook_list *hp;
@@ -404,7 +412,7 @@ index 5ee0c697..bcc23b2a 100644
  
      // https://github.com/torvalds/linux/commit/df0ce17331e2501dbffc060041dfc6c5f85227b5
  #if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 17, 0) || defined(KSU_COMPAT_HLIST_FOR_SECURITY_HOOK_LIST)
-@@ -902,6 +859,9 @@ static int ksu_selinux_hide_hook(void)
+@@ -1199,6 +1163,9 @@ static int ksu_selinux_hide_hook(void)
          // when we are in 4.11+, we can ensure we are control "selinux" LSM by that
          if (strcmp("selinux", hp->lsm))
              continue;
@@ -414,7 +422,7 @@ index 5ee0c697..bcc23b2a 100644
  #endif // #if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 11, 0)
          selinux_setprocattr_hook_ptr = (unsigned long)&hp->hook.setprocattr;
          ksu_orig_setprocattr = hp->hook.setprocattr;
-@@ -914,7 +874,7 @@ static int ksu_selinux_hide_hook(void)
+@@ -1211,7 +1178,7 @@ static int ksu_selinux_hide_hook(void)
          }
          break;
      }
@@ -423,7 +431,7 @@ index 5ee0c697..bcc23b2a 100644
          ret = -ENOENT;
          goto unhook;
      }
-@@ -926,6 +886,9 @@ static int ksu_selinux_hide_hook(void)
+@@ -1223,6 +1190,9 @@ static int ksu_selinux_hide_hook(void)
          // when we are in 4.11+, we can ensure we are control "selinux" LSM by that
          if (strcmp("selinux", hp->lsm))
              continue;
@@ -433,7 +441,7 @@ index 5ee0c697..bcc23b2a 100644
  #endif // #if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 11, 0)
          selinux_setxattr_hook_ptr = (unsigned long)&hp->hook.inode_setxattr;
          ksu_orig_setxattr = hp->hook.inode_setxattr;
-@@ -938,7 +901,7 @@ static int ksu_selinux_hide_hook(void)
+@@ -1235,7 +1205,7 @@ static int ksu_selinux_hide_hook(void)
          }
          break;
      }
@@ -442,7 +450,7 @@ index 5ee0c697..bcc23b2a 100644
          ret = -ENOENT;
          goto unhook;
      }
-@@ -955,17 +918,17 @@ static int ksu_selinux_hide_hook(void)
+@@ -1252,17 +1222,17 @@ static int ksu_selinux_hide_hook(void)
  
  unhook:
      ksu_selinux_hide_unhook();
@@ -464,8 +472,8 @@ index 5ee0c697..bcc23b2a 100644
  }
  
  /*
-@@ -1467,6 +1430,135 @@ out_unlock:
-     return rc ?: orig_rc;
+@@ -1759,6 +1729,135 @@ static int security_context_to_sid_live(const char *scontext, u32 scontext_len,
+     return rc ?: live_rc;
  }
  
 +#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 17, 0) && !defined(KSU_COMPAT_USE_SELINUX_STATE)
@@ -600,7 +608,7 @@ index 5ee0c697..bcc23b2a 100644
  /*
   * Write the security context string representation of
   * the context structure `context' into a dynamically
-@@ -1499,7 +1591,7 @@ static int context_struct_to_string(struct policydb *p, struct context *context,
+@@ -1791,7 +1890,7 @@ static int context_struct_to_string(struct policydb *p, struct context *context,
  #if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 17, 0) || defined(KSU_COMPAT_USE_SELINUX_STATE)
      *scontext_len += mls_compute_context_len(p, context);
  #else
@@ -609,7 +617,7 @@ index 5ee0c697..bcc23b2a 100644
  #endif
  
      if (!scontext)
-@@ -1520,7 +1612,7 @@ static int context_struct_to_string(struct policydb *p, struct context *context,
+@@ -1812,7 +1911,7 @@ static int context_struct_to_string(struct policydb *p, struct context *context,
  #if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 17, 0) || defined(KSU_COMPAT_USE_SELINUX_STATE)
      mls_sid_to_context(p, context, &scontextp);
  #else
@@ -618,15 +626,6 @@ index 5ee0c697..bcc23b2a 100644
  #endif
  
      *scontextp = 0;
-@@ -1638,7 +1730,7 @@ static void __nocfi type_attribute_bounds_av(struct policydb *policydb, struct c
-     }
- 
-     if (context_struct_compute_av_fn) {
--        context_struct_compute_av_fn(policydb, scontext, tcontext, tclass, avd, NULL);
-+        context_struct_compute_av_fn(policydb, &lo_scontext, tcontextp, tclass, &lo_avd, NULL);
-     } else {
-         ksu_context_struct_compute_av_fallback(policydb, &lo_scontext, tcontextp, tclass, &lo_avd, NULL);
-     }
 diff --git a/kernel/feature/selinux_hide/selinux_hide_susfs.c b/kernel/feature/selinux_hide/selinux_hide_susfs.c
 index 09a049de..b4fd8aeb 100644
 --- a/kernel/feature/selinux_hide/selinux_hide_susfs.c

@@ -154,7 +154,7 @@ chmod 0755 /data/local/tmp/run-droidspaces-check.sh
 EOF
 ```
 
-The helper also accepts the path to a separately installed v7 backend. It uses
+The helper also accepts the path to a separately installed backend. It uses
 `--json check` or the older `--format check` when advertised by the backend.
 Inspect `requirements_met` and the individual probes in the JSON output.
 The check can exit successfully while reporting missing requirements.
@@ -162,12 +162,14 @@ Upstream checks temporarily create and remove probe interfaces;
 they do not start a container or rewrite its configuration.
 
 Expect the core requirements, macvlan, IPv6 NAT, CPU accounting, memory limits and
-process limits to pass on a correctly booted device. On v7.6.0, check
+process limits to pass on a correctly booted device. On v8.1.0, check
 `cpu_pinning` for the cpuset controller used by `--cpuset-cpus`. `cpu_limit` is intentionally
 unavailable: the selected Qualcomm WALT scheduler excludes CFS bandwidth in this
 4.9 tree. If a resource controller fails despite its kernel option, inspect the
 actual `/proc/cmdline` for `cgroup_disable=` and Android policy/mount restrictions.
 Never treat a missing runtime controller as enabled just because the config is `y`.
+Owner-mapped bind mounts (`:owner`) require Linux 5.12 or newer. On this 4.9 kernel,
+expect a warning and an ordinary bind mount. Check actual directory permissions.
 
 The applied backports target systemd 258–262 interfaces; CI tests these on ARM64
 and ARM32, but does not boot a Droidspaces container. Check the backend's

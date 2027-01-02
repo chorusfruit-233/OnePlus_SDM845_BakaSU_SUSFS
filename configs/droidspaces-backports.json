@@ -5,8 +5,8 @@
   "runtime": {
     "repository": "https://github.com/ravindu644/Droidspaces-OSS",
     "required_commit": "3132cc9311c5e2582a9c47c40476925b3a9a2c57",
-    "requirement": "v7.6.0 includes the required new-mount-API fallback",
-    "tested_release": "v7.6.0"
+    "requirement": "v8.1.0 includes the required new-mount-API fallback",
+    "tested_release": "v8.1.0"
   },
   "preserved": {
     "pidfd_base": "already present",

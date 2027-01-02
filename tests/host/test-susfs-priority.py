@@ -396,6 +396,12 @@ struct fuse_inode { struct inode inode; };
 static struct fuse_inode fuse;
 static struct fuse_inode *get_fuse_inode(struct inode *i) { return &fuse; }
 static uid_t caller_uid;
+#ifdef CONFIG_SECCOMP
+struct seccomp { int mode; };
+static struct { struct seccomp seccomp; } task = { .seccomp = { .mode = 2 } };
+#define current (&task)
+static int seccomp_mode(struct seccomp *s) { return s->mode; }
+#endif
 static struct mock_uid current_uid(void) { return (struct mock_uid){caller_uid}; }
 #if IS_ENABLED(CONFIG_SDCARD_FS)
 struct sdcardfs_inode_info { struct inode vfs_inode; struct inode *lower_inode; };
@@ -425,6 +431,13 @@ static bool uid_eq(struct mock_uid a, struct mock_uid b) { return a.val == b.val
     struct inode inode={.i_mapping=&sb,.i_sb=&sb,.i_state=1UL<<AS_FLAGS_SUS_PATH};
     caller_uid=1000;assert(!susfs_is_inode_sus_path(&inode));
     caller_uid=10001;assert(susfs_is_inode_sus_path(&inode));
+#ifdef CONFIG_SECCOMP
+    current->seccomp.mode=0;
+    assert(!susfs_is_inode_sus_path(&inode));
+    current->seccomp.mode=2;
+    assert(susfs_is_inode_sus_path(&inode));
+    puts("PASS: process mode guard is checked for the same UID and inode");
+#endif
     caller_uid=110001;assert(susfs_is_inode_sus_path(&inode));
     caller_uid=99000;assert(susfs_is_inode_sus_path(&inode));
     caller_uid=10001;inode.i_state=0;assert(!susfs_is_inode_sus_path(&inode));
@@ -442,18 +455,21 @@ static bool uid_eq(struct mock_uid a, struct mock_uid b) { return a.val == b.val
 #endif
     puts("PASS: app ID boundaries''')
         for sdcardfs_enabled in ((0, 1) if kind == "sus_path" else (0,)):
-            print(f"SUSFS {kind} UID filter (CONFIG_SDCARD_FS={sdcardfs_enabled})", flush=True)
-            compile_and_run(prefix + commands + "\n" + marks + "\n" + helpers + body +
-                            suffix.replace("/* DISPATCH */", dispatch), sdcardfs_enabled)
+            for seccomp in ((False, True) if kind == "sus_path" else (False,)):
+                print(f"SUSFS {kind} UID filter (CONFIG_SDCARD_FS={sdcardfs_enabled}, "
+                      f"CONFIG_SECCOMP={int(seccomp)})", flush=True)
+                compile_and_run(prefix + commands + "\n" + marks + "\n" + helpers + body +
+                                suffix.replace("/* DISPATCH */", dispatch), sdcardfs_enabled, seccomp)
 
 
-def compile_and_run(source, sdcardfs_enabled):
+def compile_and_run(source, sdcardfs_enabled, seccomp):
     with tempfile.TemporaryDirectory(prefix="susfs-uid-") as directory:
         program = Path(directory) / "priority.c"
         executable = Path(directory) / "priority"
         program.write_text(source)
         subprocess.run(shlex.split(os.environ.get("CC", "cc")) + [
             f"-DCONFIG_SDCARD_FS={sdcardfs_enabled}",
+            *(["-DCONFIG_SECCOMP=1"] if seccomp else []),
             "-std=gnu11", "-Wall", "-Wextra", "-Werror", "-Wno-unused-parameter",
             "-Wno-unused-variable", "-Wno-sign-compare", "-Wno-misleading-indentation",
             str(program), "-o", str(executable)], check=True)

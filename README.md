@@ -58,7 +58,7 @@ ramdisk、内核模块或 vendor 接口差异而不兼容。不要在未备份�
 ### BakaSU 与 SUSFS
 
 - BakaSU 默认跟踪 `main`，每次构建先解析并记录实际提交。
-  已核对至 `591cb52819a0`，本次复核了匿名 inode 处理和旧内核接口探测。
+  已核对至 `fb554f32da61`，本次复核了回调清理、策略备份引用和旧内核接口探测。
   上游改动已审阅的文件时，构建会要求重新核对。
 - 已审查 `main @ 896e8981` 的 32 位用户空间兼容更新：保留 SUSFS inline hooks，
   使用上游系统调用号生成器。CI 同时检查
@@ -80,8 +80,9 @@ ramdisk、内核模块或 vendor 接口差异而不兼容。不要在未备份�
 - SUSFS **v2.4.0** 以自包含补丁形式 vendored（`patches/lineage-4.9/susfs-4.9.patch`，
   基于 [JackA1ltman/NonGKI_Kernel_Build_2nd](https://github.com/JackA1ltman/NonGKI_Kernel_Build_2nd)
   的 `susfs_patch_to_4.9.patch` 移植，已核对官方
-  `gki-android14-6.1 @ 7489a211543e` 与 4.9 移植 `fc762760776a`）。
-  同步 fsnotify 字段命名和 proc readlink 短缓冲区处理，沿用 4.9 的 kallsyms 构建流程。
+  `gki-android14-6.1 @ 69fe0a8d6ada` 与 4.9 移植 `81a59e93d314`）。
+  路径过滤沿用 4.9 移植版的 seccomp 模式判断。未启用 seccomp 的进程可见原路径。
+  该判断只读取当前进程的模式，不修改 seccomp 策略。保留原有的短缓冲区处理和 kallsyms 构建流程。
   新增路径 UID 允许列表，并保留应用 UID 优先级过滤、四个 priority/ioprio 系统调用钩子，以及
   `clone_mnt()` 的 unshared mount ID 标记修复；版本号仍为官方 v2.4.0。
   BakaSU 已补齐控制命令与安装/卸载应用后的 UID 刷新，4.9 使用私有分配兼容层、
@@ -132,7 +133,7 @@ CI 在编译前执行 `tests/host/test-selinux-cleanup.py`，从已准备的 Bak
 [`tests/device/README.md`](tests/device/README.md)。测试不修改 SELinux 策略，也不
 将未覆盖的接口或统计结果自动宣称为修复成功。
 
-本次全部上游核对结果及适配边界见 [2026-12-27 更新记录](docs/upstream-update-20261227.md)。
+本次全部上游核对结果及适配边界见 [2027-01-02 更新记录](docs/upstream-update-20270102.md)。
 
 ### lineage_hide（内建）
 
@@ -150,8 +151,8 @@ CI 在编译前执行 `tests/host/test-selinux-cleanup.py`，从已准备的 Bak
 ### Hybrid Mount VFS（内建）
 
 - [Hybrid-Mount/meta-hybrid_mount](https://github.com/Hybrid-Mount/meta-hybrid_mount)
-  的内建 VFS 驱动已核对到 `dev @ 174d3fe03257`。补丁位于
-  `patches/lineage-4.9/hybridmount-4.9.patch`。本次同步路径校验、目录遍历和定位、
+  的内建 VFS 驱动已核对到 `dev @ 51ebebf0ba72`。补丁位于
+  `patches/lineage-4.9/hybridmount-4.9.patch`。本次驱动源码未变，保留路径校验、目录遍历和定位、
   写入及截断后的大小刷新、错误返回和链接操作修复。保留本地控制请求副本保护。
 - 同步 inode/RCU 引用、规则替换缓存、按 UID 区分的同名子项、父目录转换、
   seqcount 写侧与分配失败回滚修复；内建 ext4 export encoder 防护覆盖
@@ -234,7 +235,7 @@ CI 在编译前执行 `tests/host/test-selinux-cleanup.py`，从已准备的 Bak
 - CAKE 更新到 `dtaht/sch_cake @ 53ff94d4b580`，同步现代 netlink 参数/统计
   接口及旧内核兼容层，包含 TCP options 解析越界修复；保留 FQ、FQ_CODEL 与 PIE；
 - TTL/HL target、IPSet、IPv6 NAT；
-- 对照 Droidspaces **v7.6.0** 和主线要求（`c071f8ade1d6`）启用
+- 对照 Droidspaces **v8.1.0** 和主线要求（`afbc8de7c473`）启用
   namespaces、cgroups、seccomp、veth、bridge、IPv4/IPv6 NAT、macvlan、
   overlayfs、TMPFS XATTR/POSIX ACL、CPU 使用统计、内存和进程数限额；
 - 补齐 macvlan 与 UFW/Fail2Ban 使用的 `xt_recent`；4.9 的 netfilter 旧配置名
@@ -244,10 +245,12 @@ CI 在编译前执行 `tests/host/test-selinux-cleanup.py`，从已准备的 Bak
   真机启动参数仍不能包含 `swapaccount=0`；
 - 保留 Qualcomm WALT。该树的 `CONFIG_CFS_BANDWIDTH` 依赖 `!SCHED_WALT`，
   所以 Droidspaces 的 `--cpus` 配额不可用，支持 CPU 使用统计与 `--cpuset-cpus` 绑核。
+- Droidspaces v8 的 `:owner` 绑定挂载需要内核 5.12 及以上。在本内核上，
+  后端会提示并退回普通绑定挂载，容器内的用户可能没有该目录的访问权限。
   真机需挂载 cpuset 控制器，启动参数不能含 `cgroup_disable=cpuset`；
 - 官方 NonGKI cgroup 前缀修复已在基础补丁内适配；本基线没有 `xt_qtaguid.c`，
   对它的 panic 修复不适用。4.9 没有压缩固件加载器，使用未压缩固件；
-- CI 运行 `scripts/check-droidspaces-config.py`，核对 v7 配置和资源控制器，
+- CI 运行 `scripts/check-droidspaces-config.py`，核对 v8 配置和资源控制器，
   保存 `droidspaces-config-check.json` 并将要求来源记录到 `build-info.txt`。
 
 已集成 [Droidspaces 系统调用回移](https://github.com/Droidspaces/droidspaces-backports)
@@ -267,7 +270,7 @@ IPv4/IPv6 原始套接字要求在网络命名空间所属的用户命名空间�
 `TIOCGPTPEER` 与高通 UART 的 `TIOCPMGET` 共用 `0x5441`，因此只在 PTY
 设备上处理前者，串口请求继续传递给驱动。这样保留 systemd 的 PTY 功能，
 同时避免拦截蓝牙 HAL 的 UART 时钟开启请求。
-刷入后的实际能力用 v7 后端的 `droidspaces --json check` 检查，操作见
+刷入后的实际能力用 v8 后端的 `droidspaces --json check` 检查，操作见
 [`tests/device/README.md`](tests/device/README.md)。配置检查不代表真机已经启动容器。
 
 ### 安全与通用优化
@@ -355,7 +358,7 @@ SUSFS 补丁的哈希）和所有上游 commit 共同组成 build key：
 | Kernel | [LineageOS/android_kernel_oneplus_sdm845](https://github.com/LineageOS/android_kernel_oneplus_sdm845) | 固定基线 commit |
 | BakaSU | [Baka-SU/BakaSU](https://github.com/Baka-SU/BakaSU) | 默认跟踪 `main`，校验配套实现 |
 | SUSFS v2.4.0 | 自包含补丁（源自 [JackA1ltman/NonGKI_Kernel_Build_2nd](https://github.com/JackA1ltman/NonGKI_Kernel_Build_2nd)） | vendored，随仓库版本变化 |
-| Hybrid Mount VFS | [Hybrid-Mount/meta-hybrid_mount](https://github.com/Hybrid-Mount/meta-hybrid_mount)（dev 分支） | vendored，核对到 `174d3fe03257`，内建 hm1 provider |
+| Hybrid Mount VFS | [Hybrid-Mount/meta-hybrid_mount](https://github.com/Hybrid-Mount/meta-hybrid_mount)（dev 分支） | vendored，核对到 `51ebebf0ba72`，内建 hm1 provider |
 | RTL8812AU/8821AU/8814AU | [aircrack-ng/rtl8812au](https://github.com/aircrack-ng/rtl8812au) | 默认跟踪 `v5.6.4.2`（构建时克隆 + 适配补丁） |
 | CAKE | [dtaht/sch_cake](https://github.com/dtaht/sch_cake) | 固定最新 `53ff94d4b580`，同步 4.9 兼容层和 UAPI |
 | BBRv3 patches | [WildKernels/kernel_patches](https://github.com/WildKernels/kernel_patches) | 稀疏拉取 `common/bbrv3` |

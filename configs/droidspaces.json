@@ -1,8 +1,8 @@
 {
   "repo": "https://github.com/ravindu644/Droidspaces-OSS",
-  "version": "v7.6.0",
-  "commit": "c071f8ade1d64ac6815235c6a688ec2e2f76f30d",
-  "release_commit": "863eed3ccdefc265566d8d11c3dcd48bad86b9d0",
+  "version": "v8.1.0",
+  "commit": "afbc8de7c473e2ef9f22801001179c08007da775",
+  "release_commit": "b14d759edaeb4a983081e8c7366a37dd5dad07fe",
   "requirements": "Documentation/Kernel-Configuration.md",
   "required_builtin": [
     "CONFIG_SYSCTL",

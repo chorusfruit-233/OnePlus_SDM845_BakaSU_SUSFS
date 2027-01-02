@@ -85,6 +85,11 @@ typedef uint64_t u64;
 typedef int (*write_op_fn)(void*,char*,size_t);
 static int original(void *a,char *b,size_t c) {(void)a;(void)b;(void)c;return 0;}
 static int installed(void *a,char *b,size_t c) {(void)a;(void)b;(void)c;return 0;}
+static int external(void *a,char *b,size_t c) {(void)a;(void)b;(void)c;return -EPERM;}
+#define my_write_context installed
+#define my_write_access installed
+#define my_sel_open_handle_status installed
+static write_op_fn status_slot, *sel_open_handle_status_slot, orig_sel_open_handle_status;
 static write_op_fn context_slot, access_slot, setprocattr_slot, setxattr_slot;
 static write_op_fn *context_write, *access_write;
 static write_op_fn orig_context_write,orig_access_write,ksu_orig_setprocattr,ksu_orig_setxattr;
@@ -116,6 +121,9 @@ static int ksu_selinux_hide_enable(void) {
 }
 static void reset(bool running) {
     context_slot=access_slot=setprocattr_slot=setxattr_slot=installed;
+    status_slot=installed;
+    sel_open_handle_status_slot=&status_slot;
+    orig_sel_open_handle_status=original;
     context_write=&context_slot;
     access_write=&access_slot;
     orig_context_write=orig_access_write=ksu_orig_setprocattr=ksu_orig_setxattr=original;
@@ -145,9 +153,17 @@ int main(void) {
     assert(ksu_orig_setprocattr==original && ksu_orig_setxattr==original);
     ksu_selinux_hide_drop_backup_if_unused();
     assert(backup_policydb && backup_sidtab && !destroy_calls);
-    puts("PASS: successful disable restores all four slots and keeps resources for in-flight callbacks");
+    assert(status_slot==original && orig_sel_open_handle_status==original);
+    puts("PASS: successful disable restores all five slots and keeps resources for in-flight callbacks");
 
-    void *slots[]={&context_slot,&access_slot,&setprocattr_slot,&setxattr_slot};
+    reset(true);
+    context_slot=access_slot=status_slot=external;
+    assert(selinux_hide_feature_set(0)==0);
+    assert(context_slot==external && access_slot==external && status_slot==external);
+    assert(setprocattr_slot==original && setxattr_slot==original);
+    puts("PASS: cleanup preserves callbacks owned by other components");
+
+    void *slots[]={&context_slot,&access_slot,&setprocattr_slot,&setxattr_slot,&status_slot};
     for(unsigned int i=0;i<sizeof(slots)/sizeof(slots[0]);i++) {
         reset(true);
         failing_slot=slots[i];
@@ -158,12 +174,15 @@ int main(void) {
         assert((access_write!=NULL)==(i==1));
         assert((selinux_setprocattr_hook_ptr!=0)==(i==2));
         assert((selinux_setxattr_hook_ptr!=0)==(i==3));
+        assert((status_slot==installed)==(i==4));
+        assert(orig_sel_open_handle_status==original);
         assert(selinux_hide_feature_get(&value)==-EAGAIN);
         ksu_selinux_hide_drop_backup_if_unused();
         assert(backup_policydb && backup_sidtab && !destroy_calls);
         failing_slot=NULL;
         assert(selinux_hide_feature_set(0)==0);
         assert(!ksu_selinux_hide_running && !ksu_selinux_hide_enabled && !ksu_selinux_hide_cleanup_pending);
+        assert(status_slot==original && orig_sel_open_handle_status==original);
         assert(!context_write && !access_write && !selinux_setprocattr_hook_ptr && !selinux_setxattr_hook_ptr);
         ksu_selinux_hide_drop_backup_if_unused();
         assert(backup_policydb && backup_sidtab && !destroy_calls);
